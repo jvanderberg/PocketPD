@@ -135,6 +135,24 @@ void test_normal_renderer_shows_animation_when_output_enabled() {
     TEST_ASSERT_TRUE(display.contains("[XBMP]"));
 }
 
+void test_normal_renderer_shows_usbpd_voltage_when_output_disabled() {
+    AppState state = createDefaultState();
+    state.outputEnabled = false;
+    state.vbus_voltage_mv = 0;           // INA226 reads 0 when output is off
+    state.ina_current_ma = 0;
+    state.usbpd_voltage_mv = 12000;      // USB-PD negotiated 12V
+
+    MockU8G2 display;
+    NormalRenderer renderer;
+
+    renderer.render(state, display);
+
+    // Should show USB-PD voltage (12V), not INA voltage (0V)
+    TEST_ASSERT_TRUE(display.contains("12.00"));
+    // Should show 0 current
+    TEST_ASSERT_TRUE(display.contains("0.00"));
+}
+
 // ===== EnergyRenderer Tests =====
 
 void test_energy_renderer_shows_voltage() {
@@ -403,6 +421,7 @@ void setup() {
     RUN_TEST(test_normal_renderer_shows_target_voltage_in_pps);
     RUN_TEST(test_normal_renderer_shows_target_current_in_pps);
     RUN_TEST(test_normal_renderer_shows_animation_when_output_enabled);
+    RUN_TEST(test_normal_renderer_shows_usbpd_voltage_when_output_disabled);
 
     // EnergyRenderer tests
     RUN_TEST(test_energy_renderer_shows_voltage);

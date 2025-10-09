@@ -25,6 +25,7 @@ private:
     CapabilityRenderer capRenderer;
     NormalRenderer normalRenderer;
     EnergyRenderer energyRenderer;
+    ChartRenderer chartRenderer;
     MenuRenderer menuRenderer;
 
 public:
@@ -49,6 +50,8 @@ public:
             case State::NORMAL_QC:
                 if (state.output_display_mode == OUTPUT_ENERGY) {
                     energyRenderer.render(state, display);
+                } else if (state.output_display_mode == OUTPUT_CHART) {
+                    chartRenderer.render(state, display);
                 } else {
                     normalRenderer.render(state, display);
                 }

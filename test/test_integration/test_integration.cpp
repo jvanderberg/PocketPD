@@ -181,30 +181,31 @@ void test_output_toggle() {
 }
 
 /**
- * Test display mode switching: Normal ↔ Energy
+ * Test display mode switching: Normal → Energy → Chart → Normal (via encoder when in ADJUST_NONE)
  */
 void test_mode_switching() {
     TestHarness harness;
     harness.setupNormalPPSState();
 
-    // Enable output
+    // Enable output (sets supply_adjust_mode to ADJUST_NONE)
     Action enableOutput = Action::outputButtonPressed();
     harness.dispatch(enableOutput);
 
     // Send sensor update
-    Action updateSensors = Action::sensorsRead(12000, 2000, 25);
+    Action updateSensors = Action::sensorsRead(12000, 2000, 12000, 25);
     harness.dispatch(updateSensors);
 
-    // Should be in normal mode
+    // Should be in normal mode with ADJUST_NONE
     TEST_ASSERT_EQUAL(OUTPUT_NORMAL, harness.getState().output_display_mode);
+    TEST_ASSERT_EQUAL(ADJUST_NONE, harness.getState().supply_adjust_mode);
     TEST_ASSERT_TRUE(harness.getDisplay().contains("12.00"));
     TEST_ASSERT_TRUE(harness.getDisplay().contains("2.00"));
 
     harness.clearDisplay();
 
-    // Long press OUTPUT button to switch to energy mode
-    Action switchMode = Action::outputButtonLongPressed();
-    harness.dispatch(switchMode);
+    // Rotate encoder to switch to energy mode (encoder switches display when ADJUST_NONE)
+    Action rotateEncoder1 = Action::encoderRotated(1);
+    harness.dispatch(rotateEncoder1);
 
     TEST_ASSERT_EQUAL(OUTPUT_ENERGY, harness.getState().output_display_mode);
     // Energy mode shows units with voltage/current
@@ -215,9 +216,17 @@ void test_mode_switching() {
 
     harness.clearDisplay();
 
-    // Long press OUTPUT button again to switch back
-    Action switchBack = Action::outputButtonLongPressed();
-    harness.dispatch(switchBack);
+    // Rotate encoder again to switch to chart mode
+    Action rotateEncoder2 = Action::encoderRotated(1);
+    harness.dispatch(rotateEncoder2);
+
+    TEST_ASSERT_EQUAL(OUTPUT_CHART, harness.getState().output_display_mode);
+
+    harness.clearDisplay();
+
+    // Rotate encoder again to switch back to normal
+    Action rotateEncoder3 = Action::encoderRotated(1);
+    harness.dispatch(rotateEncoder3);
 
     TEST_ASSERT_EQUAL(OUTPUT_NORMAL, harness.getState().output_display_mode);
 }
@@ -291,6 +300,43 @@ void test_cv_cc_mode_display() {
     TEST_ASSERT_TRUE(harness.getDisplay().contains("CV"));
 }
 
+/**
+ * Test time display shows current session time
+ *
+ * This test verifies that when output is enabled for 2 seconds,
+ * the energy display shows "00:02"
+ */
+void test_time_display_increments() {
+    TestHarness harness;
+    harness.setupNormalPPSState();
+
+    // Enable output to start time tracking (sets supply_adjust_mode to ADJUST_NONE)
+    harness.dispatch(Action::outputButtonPressed());
+    TEST_ASSERT_TRUE(harness.getState().outputEnabled);
+    TEST_ASSERT_EQUAL(ADJUST_NONE, harness.getState().supply_adjust_mode);
+
+    // Rotate encoder to switch to energy display mode (encoder cycles display when ADJUST_NONE)
+    harness.dispatch(Action::encoderRotated(1));
+    TEST_ASSERT_EQUAL(OUTPUT_ENERGY, harness.getState().output_display_mode);
+
+    // First sensor read starts the session timer at time=1000ms
+    Action sensorRead1 = Action::sensorsRead(5000, 1000, 5000, 25);
+    sensorRead1.timestamp = 1000;
+    harness.dispatch(sensorRead1);
+    TEST_ASSERT_EQUAL(1000, harness.getState().currentSessionStartTime);
+
+    // Second sensor read 2 seconds later (at time=3000ms)
+    Action sensorRead2 = Action::sensorsRead(5000, 1000, 5000, 25);
+    sensorRead2.timestamp = 3000;
+    harness.dispatch(sensorRead2);
+
+    // The display should show "00:02" for 2 seconds of output time
+    // NOTE: Currently this will FAIL because the renderer only shows historicalOutputTime,
+    // which is 0 while output is still enabled. The renderer needs to calculate
+    // current session duration from currentSessionStartTime.
+    TEST_ASSERT_TRUE(harness.getDisplay().contains("00:02"));
+}
+
 // ===== Test Runner =====
 
 #ifdef UNIT_TEST
@@ -309,6 +355,7 @@ void setup() {
     RUN_TEST(test_mode_switching);
     RUN_TEST(test_menu_navigation);
     RUN_TEST(test_cv_cc_mode_display);
+    RUN_TEST(test_time_display_increments);
 
 #ifdef UNIT_TEST
     return UNITY_END();

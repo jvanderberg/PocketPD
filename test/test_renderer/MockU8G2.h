@@ -17,6 +17,7 @@ inline const uint8_t u8g2_font_profont11_tr[] = {0};
 inline const uint8_t u8g2_font_profont22_tr[] = {0};
 inline const uint8_t u8g2_font_profont15_tr[] = {0};
 inline const uint8_t u8g2_font_profont17_tr[] = {0};
+inline const uint8_t u8g2_font_micro_tr[] = {0};
 
 /**
  * @brief Mock U8G2 display for testing renderers
@@ -72,6 +73,10 @@ public:
     // Graphics primitives (record presence, not details)
     void drawBox(int x, int y, int w, int h) {
         rendered_text += "[BOX] ";
+    }
+
+    void drawFrame(int x, int y, int w, int h) {
+        rendered_text += "[FRAME] ";
     }
 
     void drawLine(int x1, int y1, int x2, int y2) {

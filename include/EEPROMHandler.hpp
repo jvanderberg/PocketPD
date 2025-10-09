@@ -31,10 +31,10 @@ class EEPROMHandler {
         }
     }
 
-    uint32_t calculateCRC() {
+    uint32_t calculateCRC(const Settings& s) {
         uint32_t crc = 0;
         for(size_t i = 1; i < sizeof(Settings)/sizeof(uint32_t); ++i) {
-            crc ^= ((uint32_t*)&settings)[i];
+            crc ^= ((uint32_t*)&s)[i];
         }
         return crc;
     }
@@ -49,7 +49,7 @@ class EEPROMHandler {
         }
         
         EEPROM.get(0, settings);
-        uint32_t crc = calculateCRC();
+        uint32_t crc = calculateCRC(settings);
         
         Serial.printf("Crc calculated: %08X, stored crc: %08X\n\r", crc, settings.crc);
         Serial.printf("Target Voltage: %d mV, Target Current: %d mA, Menu Position: %d\n\r", 
@@ -72,10 +72,10 @@ class EEPROMHandler {
             return false;
         }
 
-        newSettings.crc = calculateCRC();
+        newSettings.crc = calculateCRC(newSettings);
         // Compare new settings with current settings
         if(firstReadOk && memcmp(&settings, &newSettings, sizeof(Settings)) == 0) {
-            Serial.println("No changes in settings, skipping save.");
+            // No changes, skip save silently
             return true;
         }
 

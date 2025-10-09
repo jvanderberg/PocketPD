@@ -52,8 +52,9 @@ struct ActionPayload {
 
     // For SENSORS_READ
     struct {
-        float voltage_mv;
-        float current_ma;
+        float ina_voltage_mv;     // INA226 bus voltage
+        float ina_current_ma;     // INA226 current
+        float usbpd_voltage_mv;   // USB-PD chip voltage
         int temp_c;
     } sensorData;
 
@@ -143,10 +144,11 @@ struct Action {
         return a;
     }
 
-    static Action sensorsRead(float voltage_mv, float current_ma, int temp_c) {
+    static Action sensorsRead(float ina_voltage_mv, float ina_current_ma, float usbpd_voltage_mv, int temp_c) {
         Action a(ActionType::SENSORS_READ);
-        a.payload.sensorData.voltage_mv = voltage_mv;
-        a.payload.sensorData.current_ma = current_ma;
+        a.payload.sensorData.ina_voltage_mv = ina_voltage_mv;
+        a.payload.sensorData.ina_current_ma = ina_current_ma;
+        a.payload.sensorData.usbpd_voltage_mv = usbpd_voltage_mv;
         a.payload.sensorData.temp_c = temp_c;
         return a;
     }

@@ -46,10 +46,14 @@ void SideEffects::handleStateTransition(const AppState& prevState, const AppStat
  */
 void SideEffects::handleOutputChange(const AppState& prevState, const AppState& newState) {
     if (prevState.outputEnabled != newState.outputEnabled) {
+#ifndef TEST_MODE
         digitalWrite(pin_output_Enable, newState.outputEnabled ? HIGH : LOW);
-
+#endif
         Serial.print("Output ");
         Serial.println(newState.outputEnabled ? "ENABLED" : "DISABLED");
+#ifdef TEST_MODE
+        Serial.println("  (TEST MODE - GPIO not toggled)");
+#endif
     }
 }
 
@@ -62,6 +66,7 @@ void SideEffects::handlePowerSupplyChange(const AppState& prevState, const AppSt
         return;  // No change
     }
 
+#ifndef TEST_MODE
     Hardware& hw = Hardware::get();
 
     // Apply bounds and send to hardware
@@ -87,12 +92,19 @@ void SideEffects::handlePowerSupplyChange(const AppState& prevState, const AppSt
         voltage = constrain(voltage, 5000, 20000);
         hw.usbpd.setVoltage(voltage);
     }
+#else
+    int voltage = newState.targetVoltage;
+    int current = newState.targetCurrent;
+#endif
 
     Serial.print("Power supply change: ");
     Serial.print(voltage);
     Serial.print("mV @ ");
     Serial.print(current);
     Serial.println("mA");
+#ifdef TEST_MODE
+    Serial.println("  (TEST MODE - USB-PD not commanded)");
+#endif
 }
 
 
@@ -108,12 +120,14 @@ void SideEffects::handleEEPROMSave(const AppState& prevState, const AppState& ne
     static AppState pendingState;
     static uint32_t lastUpdateTime = 0;
     static bool hasPendingSave = false;
+    static uint32_t lastSavedVersion = 0;  // Track which state version we last saved
 
     // Check if settings changed
     bool settingsChanged = (prevState.targetVoltage != newState.targetVoltage ||
-                           prevState.targetCurrent != newState.targetCurrent);
+                           prevState.targetCurrent != newState.targetCurrent ||
+                           prevState.menuPosition != newState.menuPosition);
 
-    if (settingsChanged || newState.forceSave) {
+    if (settingsChanged) {
         // Update pending state and reset timer
         pendingState = newState;
         lastUpdateTime = millis();
@@ -121,17 +135,24 @@ void SideEffects::handleEEPROMSave(const AppState& prevState, const AppState& ne
     }
 
     // Check if enough time has elapsed to actually save
-    if (hasPendingSave && (millis() - lastUpdateTime >= EEPROM_SAVE_INTERVAL || newState.forceSave)) {
-        Hardware& hw = Hardware::get();
+    if (hasPendingSave && (millis() - lastUpdateTime >= EEPROM_SAVE_INTERVAL)) {
+        // Only save if we haven't already saved this exact state version
+        if (pendingState.version != lastSavedVersion) {
+            Hardware& hw = Hardware::get();
 
-        Settings settings;
-        settings.targetVoltage = pendingState.targetVoltage;
-        settings.targetCurrent = pendingState.targetCurrent;
-        settings.menuPosition = hw.menu.menuPosition;
+            Settings settings;
+            settings.targetVoltage = pendingState.targetVoltage;
+            settings.targetCurrent = pendingState.targetCurrent;
+            settings.menuPosition = pendingState.menuPosition;
 
-        if (hw.eepromHandler.saveSettings(settings)) {
+            if (hw.eepromHandler.saveSettings(settings)) {
+                hasPendingSave = false;
+                lastSavedVersion = pendingState.version;
+                Serial.println("Settings saved to EEPROM");
+            }
+        } else {
+            // Already saved this version, clear pending flag
             hasPendingSave = false;
-            Serial.println("Settings saved to EEPROM");
         }
     }
 }

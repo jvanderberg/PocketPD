@@ -13,6 +13,7 @@ AppState previousState;
 
 // Render manager
 RenderManager<U8G2> renderManager;
+static bool renderRequested = false;
 
 // Forward declarations
 void loadMenuItems();
@@ -37,14 +38,48 @@ void dispatch(const Action& action) {
             }
         }
 
-        // Render based on current state
-        Hardware& hw = Hardware::get();
-        renderManager.render(currentState, hw.u8g2);
+        // Request render on next 33ms tick to avoid blocking button polling
+        renderRequested = true;
     }
 }
 
 // Helper to load menu items from hardware
 void loadMenuItems() {
+#ifdef TEST_MODE
+    // Test mode: Create fake menu items for testing without USB-PD
+    // PDOs first, PPS last (standard USB-PD ordering)
+    MenuItem items[4];
+
+    // PDO: 5V @ 3A
+    items[0].isPPS = false;
+    items[0].voltage_mv = 5000;
+    items[0].maxVoltage_mv = 0;
+    items[0].maxCurrent_ma = 3000;
+    items[0].pdoIndex = 0;
+
+    // PDO: 9V @ 3A
+    items[1].isPPS = false;
+    items[1].voltage_mv = 9000;
+    items[1].maxVoltage_mv = 0;
+    items[1].maxCurrent_ma = 3000;
+    items[1].pdoIndex = 1;
+
+    // PDO: 20V @ 3A
+    items[2].isPPS = false;
+    items[2].voltage_mv = 20000;
+    items[2].maxVoltage_mv = 0;
+    items[2].maxCurrent_ma = 3000;
+    items[2].pdoIndex = 2;
+
+    // PPS: 3.3V-21V @ 5A (last)
+    items[3].isPPS = true;
+    items[3].voltage_mv = 3300;
+    items[3].maxVoltage_mv = 21000;
+    items[3].maxCurrent_ma = 5000;
+    items[3].pdoIndex = 3;
+
+    dispatch(Action::menuItemsLoaded(items, 4, false));
+#else
     Hardware& hw = Hardware::get();
 
     MenuItem items[8];
@@ -72,10 +107,15 @@ void loadMenuItems() {
     bool qc3Available = false;
 
     dispatch(Action::menuItemsLoaded(items, itemCount, qc3Available));
+#endif
 }
 
 void setup() {
     Serial.begin(115200);
+
+    // Wait 5 seconds for serial monitor to connect
+    delay(5000);
+    Serial.println("\n\n=== PocketPD Starting ===");
 
     Hardware& hw = Hardware::get();
     hw.init();
@@ -92,6 +132,8 @@ void setup() {
         currentState.menuPosition = loadedSettings.menuPosition;
         Serial.printf("Settings loaded from EEPROM: V=%dmV, I=%dmA, Menu=%d\n",
                       loadedSettings.targetVoltage, loadedSettings.targetCurrent, loadedSettings.menuPosition);
+        Serial.printf("After loading into currentState: V=%dmV, I=%dmA\n",
+                      currentState.targetVoltage, currentState.targetCurrent);
     } else {
         // Use defaults already set in AppState
         Serial.println("Using default settings");
@@ -109,6 +151,8 @@ void loop() {
     static unsigned long bootTransitionTime = 0;
     static unsigned long obtainTransitionTime = 0;
     static unsigned long capdisplayTransitionTime = 0;
+    static unsigned long fpsCounter = 0;
+    static unsigned long lastFpsReport = 0;
     unsigned long now = millis();
 
     // During OBTAIN state, load menu items after a delay
@@ -126,37 +170,47 @@ void loop() {
     }
 
     // Poll buttons
-    if (hw.button_encoder.isButtonPressed()) {
-        dispatch(Action::encoderButtonPressed());
-    }
+    // Must call isButtonPressed() first to update button state, then check long press
+    int encoderPressed = hw.button_encoder.isButtonPressed();
     if (hw.button_encoder.longPressedFlag) {
         hw.button_encoder.clearLongPressedFlag();
         dispatch(Action::encoderButtonLongPressed());
+    } else if (encoderPressed) {
+        dispatch(Action::encoderButtonPressed());
     }
 
-    if (hw.button_output.isButtonPressed()) {
-        dispatch(Action::outputButtonPressed());
-    }
+    int outputPressed = hw.button_output.isButtonPressed();
     if (hw.button_output.longPressedFlag) {
         hw.button_output.clearLongPressedFlag();
         dispatch(Action::outputButtonLongPressed());
+    } else if (outputPressed) {
+        dispatch(Action::outputButtonPressed());
     }
 
-    if (hw.button_selectVI.isButtonPressed()) {
-        dispatch(Action::selectVIButtonPressed());
-    }
+    int selectVIPressed = hw.button_selectVI.isButtonPressed();
     if (hw.button_selectVI.longPressedFlag) {
         hw.button_selectVI.clearLongPressedFlag();
         dispatch(Action::selectVIButtonLongPressed());
+    } else if (selectVIPressed) {
+        dispatch(Action::selectVIButtonPressed());
     }
 
     // Read sensors every 100ms
     if (now - lastSensorRead >= 100) {
         lastSensorRead = now;
-        float voltage = hw.ina226.getBusVoltage_mV();
-        float current = hw.ina226.getCurrent_mA();
+#ifdef TEST_MODE
+        // Test mode: Fake sensor readings that match target values
+        float ina_voltage = currentState.targetVoltage;
+        float ina_current = currentState.outputEnabled ? currentState.targetCurrent : 0;
+        float usbpd_voltage = currentState.targetVoltage;
+        int temp = 25;  // Room temperature
+#else
+        float ina_voltage = hw.ina226.getBusVoltage_mV();
+        float ina_current = hw.ina226.getCurrent_mA();
+        float usbpd_voltage = hw.usbpd.readVoltage();
         int temp = 0;  // TODO: INA226 doesn't have getTemperature, need to add if available
-        dispatch(Action::sensorsRead(voltage, current, temp));
+#endif
+        dispatch(Action::sensorsRead(ina_voltage, ina_current, usbpd_voltage, temp));
     }
 
     // Boot sequence state transitions
@@ -175,10 +229,25 @@ void loop() {
         dispatch(Action::stateTimeout(now - currentState.startTime));
     }
 
-    // 33ms timer tick for animation
+    // 33ms timer tick for animation and rendering
     if (now - lastTimerTick33ms >= 33) {
         lastTimerTick33ms = now;
         dispatch(Action::timer33msElapsed());
+
+        // Render display only if state changed (to avoid blocking button polling unnecessarily)
+        if (renderRequested) {
+            renderManager.render(currentState, hw.u8g2);
+            renderRequested = false;
+            fpsCounter++;
+        }
+    }
+
+    // FPS reporting (every 5 seconds)
+    if (now - lastFpsReport >= 5000) {
+        float fps = fpsCounter / 5.0f;
+        Serial.printf("Render FPS: %.1f (%.1f%% of target 30 FPS)\n", fps, (fps / 30.0f) * 100.0f);
+        fpsCounter = 0;
+        lastFpsReport = now;
     }
 
     // 500ms timer tick for cursor blink

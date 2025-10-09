@@ -9,6 +9,85 @@ static constexpr long OBTAIN_TO_CAPDISPLAY_TIMEOUT = 1500;
 static constexpr long DISPLAYCAP_TO_NORMAL_TIMEOUT = 3000;
 
 /**
+ * @brief Helper function to select a menu item and transition to appropriate state
+ *
+ * Preserves existing voltage/current if they're valid for the selected PPS item.
+ * For PDO items, always uses the fixed PDO values.
+ */
+static void selectMenuItem(AppState& next, const AppState& state, unsigned long timestamp) {
+    if (state.menuPosition >= state.numMenuItems) {
+        return;  // Invalid menu position
+    }
+
+    const MenuItem& selected = state.menuItems[state.menuPosition];
+
+#ifndef UNIT_TEST
+    Serial.print("selectMenuItem: current V=");
+    Serial.print(state.targetVoltage);
+    Serial.print("mV, I=");
+    Serial.print(state.targetCurrent);
+    Serial.println("mA");
+#endif
+
+    if (selected.isPPS) {
+        next.currentState = State::NORMAL_PPS;
+#ifndef UNIT_TEST
+        Serial.print("  PPS range: ");
+        Serial.print(selected.voltage_mv);
+        Serial.print("-");
+        Serial.print(selected.maxVoltage_mv);
+        Serial.print("mV @ ");
+        Serial.print(selected.maxCurrent_ma);
+        Serial.println("mA");
+#endif
+
+        // Keep existing voltage/current if valid for this PPS item, otherwise use defaults
+        if (state.targetVoltage < selected.voltage_mv || state.targetVoltage > selected.maxVoltage_mv) {
+            next.targetVoltage = selected.voltage_mv;  // Use min voltage as default
+#ifndef UNIT_TEST
+            Serial.print("  Voltage out of range, using default: ");
+            Serial.println(next.targetVoltage);
+#endif
+        } else {
+#ifndef UNIT_TEST
+            Serial.print("  Voltage in range, preserving: ");
+            Serial.println(state.targetVoltage);
+#endif
+        }
+        if (state.targetCurrent < 1000 || state.targetCurrent > selected.maxCurrent_ma) {
+            next.targetCurrent = selected.maxCurrent_ma;  // Use max current as default
+#ifndef UNIT_TEST
+            Serial.print("  Current out of range, using default: ");
+            Serial.println(next.targetCurrent);
+#endif
+        } else {
+#ifndef UNIT_TEST
+            Serial.print("  Current in range, preserving: ");
+            Serial.println(state.targetCurrent);
+#endif
+        }
+    } else {
+        next.currentState = State::NORMAL_PDO;
+        // For PDO, always use the fixed values
+        next.targetVoltage = selected.voltage_mv;
+        next.targetCurrent = selected.maxCurrent_ma;
+#ifndef UNIT_TEST
+        Serial.println("  PDO: using fixed values");
+#endif
+    }
+
+#ifndef UNIT_TEST
+    Serial.print("  Result: V=");
+    Serial.print(next.targetVoltage);
+    Serial.print("mV, I=");
+    Serial.print(next.targetCurrent);
+    Serial.println("mA");
+#endif
+
+    next.startTime = timestamp;
+}
+
+/**
  * @brief Main reducer function
  *
  * Convention: If no state change, return original state (keeps version same).
@@ -42,18 +121,71 @@ AppState reduce(const AppState& state, const Action& action) {
                 break;
             }
 
-            if (state.output_display_mode == OUTPUT_ENERGY) {
-                // Encoder disabled in energy mode - no change
+            // In ADJUST_NONE mode: encoder switches display mode (works in all display modes)
+            if (state.supply_adjust_mode == ADJUST_NONE) {
+                // Cycle through display modes: NORMAL -> ENERGY -> CHART -> NORMAL
+                if (state.output_display_mode == OUTPUT_NORMAL) {
+                    if (delta > 0) {
+                        next.output_display_mode = OUTPUT_ENERGY;
+                    } else {
+                        next.output_display_mode = OUTPUT_CHART;
+                    }
+
+                } else if (state.output_display_mode == OUTPUT_ENERGY) {
+                    if (delta > 0) {
+                        next.output_display_mode = OUTPUT_CHART;
+                    } else {
+                        next.output_display_mode = OUTPUT_NORMAL;
+                    }
+                } else {
+                    if (delta > 0) {
+                        next.output_display_mode = OUTPUT_NORMAL;
+                    } else {
+                        next.output_display_mode = OUTPUT_ENERGY;
+                    }
+                }
+                break;
+            }
+
+            // In PDO, ENERGY or CHART mode: encoder is disabled for voltage/current adjustment
+            if (state.output_display_mode == OUTPUT_ENERGY || state.output_display_mode == OUTPUT_CHART ||
+                state.currentState == State::NORMAL_PDO ) {
                 return state;
             }
 
-            // Adjust voltage or current (bounds will be applied in side effects)
+            // Adjust voltage or current with bounds checking
             if (state.supply_adjust_mode == VOTLAGE_ADJUST) {
                 int increment = VOLTAGE_INCREMENTS[state.voltageIncrementIndex];
                 next.targetVoltage = state.targetVoltage + (delta * increment);
-            } else {
+
+                // Apply voltage limits based on current state
+                if (state.currentState == State::NORMAL_PPS) {
+                    // PPS mode: use PPS voltage limits
+                    const MenuItem& current = state.menuItems[state.menuPosition];
+                    if (current.isPPS) {
+                        if (next.targetVoltage < current.voltage_mv) {
+                            next.targetVoltage = current.voltage_mv;
+                        } else if (next.targetVoltage > current.maxVoltage_mv) {
+                            next.targetVoltage = current.maxVoltage_mv;
+                        }
+                    }
+                } 
+            } else if (state.supply_adjust_mode == CURRENT_ADJUST) {
                 int increment = CURRENT_INCREMENTS[state.currentIncrementIndex];
                 next.targetCurrent = state.targetCurrent + (delta * increment);
+
+                // Apply current limits
+                if (state.currentState == State::NORMAL_PPS) {
+                    // PPS mode: use PPS current limits
+                    const MenuItem& current = state.menuItems[state.menuPosition];
+                    if (current.isPPS) {
+                        if (next.targetCurrent < 1000) {
+                            next.targetCurrent = 1000;  // Minimum 1A
+                        } else if (next.targetCurrent > current.maxCurrent_ma) {
+                            next.targetCurrent = current.maxCurrent_ma;
+                        }
+                    }
+                }
             }
             break;
         }
@@ -71,14 +203,30 @@ AppState reduce(const AppState& state, const Action& action) {
                 break;
             }
 
-            if (state.output_display_mode == OUTPUT_ENERGY) {
+            // In MENU state: select current menu item and transition
+            if (state.currentState == State::MENU && state.menuPosition < state.numMenuItems) {
+                selectMenuItem(next, state, action.timestamp);
+                break;
+            }
+
+            // In PDO mode: encoder button is always disabled (no voltage/current adjustment)
+            if (state.currentState == State::NORMAL_PDO) {
                 return state;
             }
 
-            // Cycle increment index
+            // In PPS/QC modes: encoder button is disabled in ENERGY/CHART modes or ADJUST_NONE
+            if (state.currentState == State::NORMAL_PPS || state.currentState == State::NORMAL_QC) {
+                if (state.output_display_mode == OUTPUT_ENERGY ||
+                    state.output_display_mode == OUTPUT_CHART ||
+                    state.supply_adjust_mode == ADJUST_NONE) {
+                    return state;
+                }
+            }
+
+            // Cycle increment index (only when actively adjusting voltage or current)
             if (state.supply_adjust_mode == VOTLAGE_ADJUST) {
                 next.voltageIncrementIndex = (state.voltageIncrementIndex + 1) % 3;
-            } else {
+            } else if (state.supply_adjust_mode == CURRENT_ADJUST) {
                 next.currentIncrementIndex = (state.currentIncrementIndex + 1) % 3;
             }
             break;
@@ -97,12 +245,39 @@ AppState reduce(const AppState& state, const Action& action) {
                 break;
             }
 
-            // Toggle output state
-            next.outputEnabled = !state.outputEnabled;
-            break;
+             // In MENU state: select current menu item and transition
+            if (state.currentState == State::MENU && state.menuPosition < state.numMenuItems) {
+                selectMenuItem(next, state, action.timestamp);
+                break;
+            }
+
+            if (state.currentState == State::NORMAL_PPS ||
+                state.currentState == State::NORMAL_PDO ||
+                state.currentState == State::NORMAL_QC) {
+                // Toggle output state (only in NORMAL states)
+                next.outputEnabled = !state.outputEnabled;
+
+                // When turning output on, reset to ADJUST_NONE mode
+                if (next.outputEnabled) {
+                    next.supply_adjust_mode = ADJUST_NONE;
+                }
+                break;
+            }
+            
         }
 
         case ActionType::SELECTVI_BUTTON_PRESSED: {
+
+            // In PDO mode: SelectVI button is disabled (no voltage/current adjustment)
+            if (state.currentState == State::NORMAL_PDO) {
+                return state;
+            }
+
+            // In ENERGY or CHART mode: SelectVI button is disabled
+            if (state.output_display_mode == OUTPUT_ENERGY || state.output_display_mode == OUTPUT_CHART) {
+                return state;
+            }
+
             // During OBTAIN/CAPDISPLAY: skip to initial mode
             if (state.currentState == State::OBTAIN || state.currentState == State::CAPDISPLAY) {
                 bool isPPS = state.numMenuItems > 0 &&
@@ -111,19 +286,18 @@ AppState reduce(const AppState& state, const Action& action) {
 
                 next.currentState = isPPS ? State::NORMAL_PPS : State::NORMAL_PDO;
                 next.startTime = action.timestamp;
-                next.supply_adjust_mode = VOTLAGE_ADJUST;
+                next.supply_adjust_mode = ADJUST_NONE;
                 break;
             }
 
-            if (state.output_display_mode == OUTPUT_ENERGY) {
-                return state;
-            }
-
-            // Toggle between voltage and current adjustment
-            if (state.supply_adjust_mode == VOTLAGE_ADJUST) {
+  
+            // Cycle through: ADJUST_NONE -> VOTLAGE_ADJUST -> CURRENT_ADJUST -> ADJUST_NONE
+            if (state.supply_adjust_mode == ADJUST_NONE) {
+                next.supply_adjust_mode = VOTLAGE_ADJUST;
+            } else if (state.supply_adjust_mode == VOTLAGE_ADJUST) {
                 next.supply_adjust_mode = CURRENT_ADJUST;
             } else {
-                next.supply_adjust_mode = VOTLAGE_ADJUST;
+                next.supply_adjust_mode = ADJUST_NONE;
             }
             break;
         }
@@ -135,16 +309,28 @@ AppState reduce(const AppState& state, const Action& action) {
                 state.currentState == State::NORMAL_QC) {
                 next.currentState = State::MENU;
                 next.startTime = action.timestamp;
-            }
-            break;
-        }
 
-        case ActionType::OUTPUT_BUTTON_LONG_PRESSED: {
-            // Toggle display mode
-            if (state.output_display_mode == OUTPUT_NORMAL) {
-                next.output_display_mode = OUTPUT_ENERGY;
-            } else {
+                // Reset state when entering menu
+                next.outputEnabled = false;
                 next.output_display_mode = OUTPUT_NORMAL;
+                next.supply_adjust_mode = ADJUST_NONE;
+                next.voltageIncrementIndex = 2;  // Reset to default (1000mV)
+                next.currentIncrementIndex = 2;  // Reset to default (1000mA)
+                next.accumulatedWh = 0.0;
+                next.accumulatedAh = 0.0;
+                next.historicalOutputTime = 0;
+                next.currentSessionStartTime = 0;
+                next.totalOutputTimeSeconds = 0;
+                next.vbus_voltage_mv = 0;  // Clear sensor readings
+                next.ina_current_ma = 0;
+                // Clear chart data
+                next.chartWriteIndex = 0;
+                next.chartSampleCount = 0;
+                next.lastChartSample = 0;
+                for (int i = 0; i < AppState::CHART_SAMPLES; i++) {
+                    next.chartVoltage[i] = 0;
+                    next.chartCurrent[i] = 0;
+                }
             }
             break;
         }
@@ -156,9 +342,18 @@ AppState reduce(const AppState& state, const Action& action) {
 
                 if (selected.isPPS) {
                     next.currentState = State::NORMAL_PPS;
+                    // Keep existing voltage/current if valid for this PPS item, otherwise use defaults
+                    if (state.targetVoltage < selected.voltage_mv || state.targetVoltage > selected.maxVoltage_mv) {
+                        next.targetVoltage = selected.voltage_mv;  // Use min voltage as default
+                    }
+                    if (state.targetCurrent < 1000 || state.targetCurrent > selected.maxCurrent_ma) {
+                        next.targetCurrent = selected.maxCurrent_ma;  // Use max current as default
+                    }
                 } else {
                     next.currentState = State::NORMAL_PDO;
-                    next.forceSave = true;  // Force immediate EEPROM save for PDO selection
+                    // For PDO, always use the fixed values
+                    next.targetVoltage = selected.voltage_mv;
+                    next.targetCurrent = selected.maxCurrent_ma;
                 }
 
                 next.startTime = action.timestamp;
@@ -167,10 +362,23 @@ AppState reduce(const AppState& state, const Action& action) {
         }
 
         case ActionType::SENSORS_READ: {
-            // Update sensor readings in state
-            next.ina_current_ma = action.payload.sensorData.current_ma;
-            next.vbus_voltage_mv = action.payload.sensorData.voltage_mv;
+            // In MENU and CAPDISPLAY states, sensors aren't displayed - no need to update state
+            if (state.currentState == State::MENU ||
+                state.currentState == State::CAPDISPLAY) {
+                return state;
+            }
+
+            // Update sensor readings in state (clamp current to non-negative)
+            next.ina_current_ma = (action.payload.sensorData.ina_current_ma < 0) ? 0 : action.payload.sensorData.ina_current_ma;
+            next.vbus_voltage_mv = action.payload.sensorData.ina_voltage_mv;
+            next.usbpd_voltage_mv = action.payload.sensorData.usbpd_voltage_mv;
             next.temp_C = action.payload.sensorData.temp_c;
+
+            // Check if sensor values actually changed
+            bool sensorsChanged = (state.ina_current_ma != action.payload.sensorData.ina_current_ma ||
+                                   state.vbus_voltage_mv != action.payload.sensorData.ina_voltage_mv ||
+                                   state.usbpd_voltage_mv != action.payload.sensorData.usbpd_voltage_mv ||
+                                   state.temp_C != action.payload.sensorData.temp_c);
 
             // Detect CV/CC mode
             if (state.currentState == State::NORMAL_PPS && state.outputEnabled &&
@@ -210,6 +418,21 @@ AppState reduce(const AppState& state, const Action& action) {
                 }
 
                 next.lastEnergyUpdate = currentTime;
+
+                // Calculate total time for display: historical + current session
+                unsigned long currentSessionSeconds = (currentTime - state.currentSessionStartTime) / 1000;
+                next.totalOutputTimeSeconds = state.historicalOutputTime + currentSessionSeconds;
+
+                // Chart sampling: take a sample every 5 seconds when output is enabled
+                if (currentTime - state.lastChartSample >= 5000) {
+                    next.chartVoltage[state.chartWriteIndex] = next.vbus_voltage_mv;
+                    next.chartCurrent[state.chartWriteIndex] = next.ina_current_ma;
+                    next.chartWriteIndex = (state.chartWriteIndex + 1) % AppState::CHART_SAMPLES;
+                    next.chartSampleCount = (state.chartSampleCount < AppState::CHART_SAMPLES)
+                                          ? state.chartSampleCount + 1
+                                          : AppState::CHART_SAMPLES;
+                    next.lastChartSample = currentTime;
+                }
             } else {
                 // Output disabled - save current session time to historical
                 if (state.currentSessionStartTime > 0) {
@@ -217,7 +440,16 @@ AppState reduce(const AppState& state, const Action& action) {
                     next.historicalOutputTime += sessionDuration;
                     next.currentSessionStartTime = 0;
                 }
+                // Update display time to match historical (no current session)
+                next.totalOutputTimeSeconds = next.historicalOutputTime;
+
+                // Check if we need to update state
+                // If sensors didn't change and session already ended, no state change needed
+                if (!sensorsChanged && state.currentSessionStartTime == 0) {
+                    return state;
+                }
             }
+
             break;
         }
 
@@ -233,35 +465,46 @@ AppState reduce(const AppState& state, const Action& action) {
                 next.startTime = action.timestamp;
             } else if (state.currentState == State::CAPDISPLAY && state.displayCapInitialized && elapsed >= DISPLAYCAP_TO_NORMAL_TIMEOUT) {
                 // Transition to initial mode based on saved menu position
-                // Determine state from menu items that were loaded
-                bool isPPS = state.numMenuItems > 0 &&
-                             state.menuPosition < state.numMenuItems &&
-                             state.menuItems[state.menuPosition].isPPS;
-
-                if (isPPS) {
-                    next.currentState = State::NORMAL_PPS;
-                } else if (state.numMenuItems > 0) {
-                    next.currentState = State::NORMAL_PDO;
+                if (state.numMenuItems > 0 && state.menuPosition < state.numMenuItems) {
+                    selectMenuItem(next, state, action.timestamp);
+                    next.supply_adjust_mode = VOTLAGE_ADJUST;
                 } else {
                     // No menu items - stay in current state
                     return state;
                 }
-
-                next.startTime = action.timestamp;
-                next.supply_adjust_mode = VOTLAGE_ADJUST;
             }
             break;
         }
 
         case ActionType::TIMER_33MS_ELAPSED: {
             // Timer tick - increment animation counter
-            next.counter_gif = (state.counter_gif + 1) % 28;
+            // Boot sequence: always animate
+            if (state.currentState == State::BOOT ||
+                state.currentState == State::OBTAIN ||
+                state.currentState == State::CAPDISPLAY) {
+                next.counter_gif = (state.counter_gif + 1) % 28;
+            }
+            // Normal modes: only animate chevron when output is enabled
+            else if ((state.currentState == State::NORMAL_PPS ||
+                      state.currentState == State::NORMAL_PDO ||
+                      state.currentState == State::NORMAL_QC) && state.outputEnabled) {
+                next.counter_gif = (state.counter_gif + 1) % 28;
+            } else {
+                // No animation needed
+                return state;
+            }
             break;
         }
 
         case ActionType::TIMER_500MS_ELAPSED: {
-            // Toggle cursor blink state
-            next.cursorBlink = !state.cursorBlink;
+            // Toggle cursor blink state - only when actively adjusting voltage/current
+            if ((state.currentState == State::NORMAL_PPS || state.currentState == State::NORMAL_QC) &&
+                state.supply_adjust_mode != ADJUST_NONE) {
+                next.cursorBlink = !state.cursorBlink;
+            } else {
+                // No cursor shown - no state change needed
+                return state;
+            }
             break;
         }
 

@@ -26,14 +26,16 @@ enum Supply_Mode
 
 enum Supply_Adjust_Mode
 {
-    VOTLAGE_ADJUST,
-    CURRENT_ADJUST
+    ADJUST_NONE,        // Not adjusting - encoder changes display mode
+    VOTLAGE_ADJUST,     // Adjusting voltage
+    CURRENT_ADJUST      // Adjusting current
 };
 
 enum Output_Display_Mode
 {
     OUTPUT_NORMAL,
-    OUTPUT_ENERGY
+    OUTPUT_ENERGY,
+    OUTPUT_CHART
 };
 
 /**
@@ -82,7 +84,8 @@ struct AppState {
 
     // ===== Sensor Readings (updated each cycle) =====
     float ina_current_ma = 0.0f;      // Current reading from INA226 (mA)
-    float vbus_voltage_mv = 0.0f;     // Bus voltage reading (mV)
+    float vbus_voltage_mv = 0.0f;     // Bus voltage reading from INA226 (mV)
+    float usbpd_voltage_mv = 0.0f;    // Voltage reading from USB-PD chip (mV)
     int temp_C = 0;                   // Temperature (°C)
 
     // ===== Encoder State =====
@@ -99,12 +102,20 @@ struct AppState {
     unsigned long energyStartTime = 0;         // Time when device was powered on
     unsigned long historicalOutputTime = 0;    // Total seconds output has been enabled (across sessions)
     unsigned long currentSessionStartTime = 0; // millis() when current output session started
+    unsigned long totalOutputTimeSeconds = 0;  // Total time for display (historical + current session)
+
+    // ===== Chart Data (circular buffer) =====
+    static constexpr int CHART_SAMPLES = 128;  // Number of samples to store
+    float chartVoltage[CHART_SAMPLES] = {0};   // Voltage samples (mV)
+    float chartCurrent[CHART_SAMPLES] = {0};   // Current samples (mA)
+    int chartWriteIndex = 0;                   // Next position to write
+    int chartSampleCount = 0;                  // Total samples written (capped at CHART_SAMPLES)
+    unsigned long lastChartSample = 0;         // Last time a chart sample was taken (millis)
 
     // ===== UI State =====
     int counter_gif = 0;              // Animation frame counter (0-27)
     bool cursorBlink = false;         // Cursor blink state (toggles every 500ms)
     bool buttonPressed = false;       // Generic button press flag
-    bool forceSave = false;           // Force EEPROM save flag
 
     // ===== Menu State =====
     MenuItem menuItems[8];            // Max 7 PDOs + QC3.0

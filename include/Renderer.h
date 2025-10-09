@@ -43,6 +43,15 @@ public:
 };
 
 /**
+ * @brief Chart renderer - displays voltage/current over time
+ */
+class ChartRenderer {
+public:
+    template<typename Display>
+    void render(const AppState& state, Display& display);
+};
+
+/**
  * @brief Menu renderer
  */
 class MenuRenderer {
