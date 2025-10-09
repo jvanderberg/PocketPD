@@ -1,7 +1,11 @@
 #ifndef APPSTATE_H
 #define APPSTATE_H
 
+#ifdef UNIT_TEST
+#include "../test/Arduino_mock.h"
+#else
 #include <Arduino.h>
+#endif
 
 enum class State
 {
@@ -98,6 +102,7 @@ struct AppState {
 
     // ===== UI State =====
     int counter_gif = 0;              // Animation frame counter (0-27)
+    bool cursorBlink = false;         // Cursor blink state (toggles every 500ms)
     bool buttonPressed = false;       // Generic button press flag
     bool forceSave = false;           // Force EEPROM save flag
 

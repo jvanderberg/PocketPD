@@ -3,19 +3,16 @@
 #include "Action.h"
 #include "StateReducer.h"
 #include "SideEffects.h"
-#include "Renderer.h"
+#include "RenderManager.h"
 #include "Hardware.h"
+#include <U8g2lib.h>
 
 // Global state
 AppState currentState;
 AppState previousState;
 
-// Renderers
-BootRenderer bootRenderer;
-CapabilityRenderer capabilityRenderer;
-NormalRenderer normalRenderer;
-EnergyRenderer energyRenderer;
-MenuRenderer menuRenderer;
+// Render manager
+RenderManager<U8G2> renderManager;
 
 // Forward declarations
 void loadMenuItems();
@@ -41,31 +38,8 @@ void dispatch(const Action& action) {
         }
 
         // Render based on current state
-        switch (currentState.currentState) {
-            case State::BOOT:
-                bootRenderer.render(currentState);
-                break;
-            case State::OBTAIN:
-                // No specific render during OBTAIN (or use a loading screen)
-                break;
-            case State::CAPDISPLAY:
-                capabilityRenderer.render(currentState);
-                break;
-            case State::NORMAL_PPS:
-            case State::NORMAL_PDO:
-            case State::NORMAL_QC:
-                if (currentState.output_display_mode == OUTPUT_ENERGY) {
-                    energyRenderer.render(currentState);
-                } else {
-                    normalRenderer.render(currentState);
-                }
-                break;
-            case State::MENU:
-                menuRenderer.render(currentState);
-                break;
-            default:
-                break;
-        }
+        Hardware& hw = Hardware::get();
+        renderManager.render(currentState, hw.u8g2);
     }
 }
 
@@ -93,7 +67,8 @@ void loadMenuItems() {
         itemCount++;
     }
 
-    // TODO: Add QC3.0 item if available
+    // TODO: Implement QC3.0 detection (currently not implemented in original code either)
+    // QC3.0 would be detected via D+/D- voltage levels on the USB lines
     bool qc3Available = false;
 
     dispatch(Action::menuItemsLoaded(items, itemCount, qc3Available));
@@ -109,14 +84,31 @@ void setup() {
     currentState.currentState = State::BOOT;
     currentState.startTime = millis();
 
+    // Load settings from EEPROM
+    Settings loadedSettings;
+    if (hw.eepromHandler.loadSettings(loadedSettings)) {
+        currentState.targetVoltage = loadedSettings.targetVoltage;
+        currentState.targetCurrent = loadedSettings.targetCurrent;
+        currentState.menuPosition = loadedSettings.menuPosition;
+        Serial.printf("Settings loaded from EEPROM: V=%dmV, I=%dmA, Menu=%d\n",
+                      loadedSettings.targetVoltage, loadedSettings.targetCurrent, loadedSettings.menuPosition);
+    } else {
+        // Use defaults already set in AppState
+        Serial.println("Using default settings");
+    }
+
     // Initial render
-    bootRenderer.render(currentState);
+    renderManager.render(currentState, hw.u8g2);
 }
 
 void loop() {
     Hardware& hw = Hardware::get();
     static unsigned long lastSensorRead = 0;
-    static unsigned long lastTimerTick = 0;
+    static unsigned long lastTimerTick33ms = 0;
+    static unsigned long lastTimerTick500ms = 0;
+    static unsigned long bootTransitionTime = 0;
+    static unsigned long obtainTransitionTime = 0;
+    static unsigned long capdisplayTransitionTime = 0;
     unsigned long now = millis();
 
     // During OBTAIN state, load menu items after a delay
@@ -167,13 +159,31 @@ void loop() {
         dispatch(Action::sensorsRead(voltage, current, temp));
     }
 
-    // Check state timeouts
-    unsigned long elapsed = now - currentState.startTime;
-    dispatch(Action::stateTimeout(elapsed));
+    // Boot sequence state transitions
+    if (currentState.currentState == State::BOOT && bootTransitionTime == 0 && now - currentState.startTime >= 500) {
+        bootTransitionTime = now;
+        dispatch(Action::stateTimeout(now - currentState.startTime));
+    }
+
+    if (currentState.currentState == State::OBTAIN && obtainTransitionTime == 0 && now - currentState.startTime >= 1500) {
+        obtainTransitionTime = now;
+        dispatch(Action::stateTimeout(now - currentState.startTime));
+    }
+
+    if (currentState.currentState == State::CAPDISPLAY && capdisplayTransitionTime == 0 && now - currentState.startTime >= 3000) {
+        capdisplayTransitionTime = now;
+        dispatch(Action::stateTimeout(now - currentState.startTime));
+    }
 
     // 33ms timer tick for animation
-    if (now - lastTimerTick >= 33) {
-        lastTimerTick = now;
+    if (now - lastTimerTick33ms >= 33) {
+        lastTimerTick33ms = now;
         dispatch(Action::timer33msElapsed());
+    }
+
+    // 500ms timer tick for cursor blink
+    if (now - lastTimerTick500ms >= 500) {
+        lastTimerTick500ms = now;
+        dispatch(Action::timer500msElapsed());
     }
 }

@@ -1,7 +1,11 @@
 #ifndef ACTION_H
 #define ACTION_H
 
+#ifdef UNIT_TEST
+#include "../test/Arduino_mock.h"
+#else
 #include <Arduino.h>
+#endif
 
 /**
  * @brief Action types - pure events that occurred

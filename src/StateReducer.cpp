@@ -22,6 +22,13 @@ AppState reduce(const AppState& state, const Action& action) {
         case ActionType::ENCODER_ROTATED: {
             int delta = action.payload.encoderDelta;
 
+            // During OBTAIN/CAPDISPLAY: go to MENU
+            if (state.currentState == State::OBTAIN || state.currentState == State::CAPDISPLAY) {
+                next.currentState = State::MENU;
+                next.startTime = action.timestamp;
+                break;
+            }
+
             // In MENU state: adjust menu position
             if (state.currentState == State::MENU) {
                 next.menuPosition = state.menuPosition - delta;
@@ -40,6 +47,7 @@ AppState reduce(const AppState& state, const Action& action) {
                 return state;
             }
 
+            // Adjust voltage or current (bounds will be applied in side effects)
             if (state.supply_adjust_mode == VOTLAGE_ADJUST) {
                 int increment = VOLTAGE_INCREMENTS[state.voltageIncrementIndex];
                 next.targetVoltage = state.targetVoltage + (delta * increment);
@@ -51,8 +59,19 @@ AppState reduce(const AppState& state, const Action& action) {
         }
 
         case ActionType::ENCODER_BUTTON_PRESSED: {
+            // During OBTAIN/CAPDISPLAY: skip to initial mode
+            if (state.currentState == State::OBTAIN || state.currentState == State::CAPDISPLAY) {
+                bool isPPS = state.numMenuItems > 0 &&
+                             state.menuPosition < state.numMenuItems &&
+                             state.menuItems[state.menuPosition].isPPS;
+
+                next.currentState = isPPS ? State::NORMAL_PPS : State::NORMAL_PDO;
+                next.startTime = action.timestamp;
+                next.supply_adjust_mode = VOTLAGE_ADJUST;
+                break;
+            }
+
             if (state.output_display_mode == OUTPUT_ENERGY) {
-                // Encoder button disabled in energy mode - no change
                 return state;
             }
 
@@ -65,9 +84,38 @@ AppState reduce(const AppState& state, const Action& action) {
             break;
         }
 
+        case ActionType::OUTPUT_BUTTON_PRESSED: {
+            // During OBTAIN/CAPDISPLAY: skip to initial mode
+            if (state.currentState == State::OBTAIN || state.currentState == State::CAPDISPLAY) {
+                bool isPPS = state.numMenuItems > 0 &&
+                             state.menuPosition < state.numMenuItems &&
+                             state.menuItems[state.menuPosition].isPPS;
+
+                next.currentState = isPPS ? State::NORMAL_PPS : State::NORMAL_PDO;
+                next.startTime = action.timestamp;
+                next.supply_adjust_mode = VOTLAGE_ADJUST;
+                break;
+            }
+
+            // Toggle output state
+            next.outputEnabled = !state.outputEnabled;
+            break;
+        }
+
         case ActionType::SELECTVI_BUTTON_PRESSED: {
+            // During OBTAIN/CAPDISPLAY: skip to initial mode
+            if (state.currentState == State::OBTAIN || state.currentState == State::CAPDISPLAY) {
+                bool isPPS = state.numMenuItems > 0 &&
+                             state.menuPosition < state.numMenuItems &&
+                             state.menuItems[state.menuPosition].isPPS;
+
+                next.currentState = isPPS ? State::NORMAL_PPS : State::NORMAL_PDO;
+                next.startTime = action.timestamp;
+                next.supply_adjust_mode = VOTLAGE_ADJUST;
+                break;
+            }
+
             if (state.output_display_mode == OUTPUT_ENERGY) {
-                // SelectVI button disabled in energy mode - no change
                 return state;
             }
 
@@ -91,12 +139,6 @@ AppState reduce(const AppState& state, const Action& action) {
             break;
         }
 
-        case ActionType::OUTPUT_BUTTON_PRESSED: {
-            // Toggle output state
-            next.outputEnabled = !state.outputEnabled;
-            break;
-        }
-
         case ActionType::OUTPUT_BUTTON_LONG_PRESSED: {
             // Toggle display mode
             if (state.output_display_mode == OUTPUT_NORMAL) {
@@ -108,13 +150,18 @@ AppState reduce(const AppState& state, const Action& action) {
         }
 
         case ActionType::ENCODER_BUTTON_LONG_PRESSED: {
-            // In MENU state: select current menu item
-            if (state.currentState == State::MENU) {
-                // Transition logic would check menu.menuPosition here
-                // For now, simplified:
-                next.currentState = State::NORMAL_PPS;
+            // In MENU state: select current menu item and transition
+            if (state.currentState == State::MENU && state.menuPosition < state.numMenuItems) {
+                const MenuItem& selected = state.menuItems[state.menuPosition];
+
+                if (selected.isPPS) {
+                    next.currentState = State::NORMAL_PPS;
+                } else {
+                    next.currentState = State::NORMAL_PDO;
+                    next.forceSave = true;  // Force immediate EEPROM save for PDO selection
+                }
+
                 next.startTime = action.timestamp;
-                next.normalPPSInitialized = false;
             }
             break;
         }
@@ -124,6 +171,53 @@ AppState reduce(const AppState& state, const Action& action) {
             next.ina_current_ma = action.payload.sensorData.current_ma;
             next.vbus_voltage_mv = action.payload.sensorData.voltage_mv;
             next.temp_C = action.payload.sensorData.temp_c;
+
+            // Detect CV/CC mode
+            if (state.currentState == State::NORMAL_PPS && state.outputEnabled &&
+                (state.targetVoltage >= state.vbus_voltage_mv + 50 + state.ina_current_ma * (0.166f + 0.022f + 0.005f)) &&
+                (state.ina_current_ma >= state.targetCurrent - 150 && state.ina_current_ma <= state.targetCurrent + 150)) {
+                next.supply_mode = MODE_CC;
+            } else {
+                next.supply_mode = MODE_CV;
+            }
+
+            // Update energy accumulation if output is enabled
+            if (state.outputEnabled) {
+                unsigned long currentTime = action.timestamp;
+
+                // Start new session if needed
+                if (state.currentSessionStartTime == 0) {
+                    next.currentSessionStartTime = currentTime;
+                    next.lastEnergyUpdate = currentTime;
+                    break;
+                }
+
+                // Calculate energy since last update
+                unsigned long deltaMs = currentTime - state.lastEnergyUpdate;
+
+                // Only accumulate if we have a reasonable delta (0-1000ms)
+                if (deltaMs > 0 && deltaMs < 1000) {
+                    float voltage = next.vbus_voltage_mv / 1000.0f;
+                    float current = next.ina_current_ma / 1000.0f;
+
+                    if (isfinite(voltage) && isfinite(current) && voltage >= 0.0f && current >= 0.0f) {
+                        double power_w = static_cast<double>(voltage) * static_cast<double>(current);
+                        double deltaHours = static_cast<double>(deltaMs) / 3600000.0;
+
+                        next.accumulatedWh += power_w * deltaHours;
+                        next.accumulatedAh += static_cast<double>(current) * deltaHours;
+                    }
+                }
+
+                next.lastEnergyUpdate = currentTime;
+            } else {
+                // Output disabled - save current session time to historical
+                if (state.currentSessionStartTime > 0) {
+                    unsigned long sessionDuration = (action.timestamp - state.currentSessionStartTime) / 1000;
+                    next.historicalOutputTime += sessionDuration;
+                    next.currentSessionStartTime = 0;
+                }
+            }
             break;
         }
 
@@ -138,9 +232,23 @@ AppState reduce(const AppState& state, const Action& action) {
                 next.currentState = State::CAPDISPLAY;
                 next.startTime = action.timestamp;
             } else if (state.currentState == State::CAPDISPLAY && state.displayCapInitialized && elapsed >= DISPLAYCAP_TO_NORMAL_TIMEOUT) {
-                // Transition to initial mode (simplified - would check EEPROM)
-                next.currentState = State::NORMAL_PPS;
+                // Transition to initial mode based on saved menu position
+                // Determine state from menu items that were loaded
+                bool isPPS = state.numMenuItems > 0 &&
+                             state.menuPosition < state.numMenuItems &&
+                             state.menuItems[state.menuPosition].isPPS;
+
+                if (isPPS) {
+                    next.currentState = State::NORMAL_PPS;
+                } else if (state.numMenuItems > 0) {
+                    next.currentState = State::NORMAL_PDO;
+                } else {
+                    // No menu items - stay in current state
+                    return state;
+                }
+
                 next.startTime = action.timestamp;
+                next.supply_adjust_mode = VOTLAGE_ADJUST;
             }
             break;
         }
@@ -152,7 +260,8 @@ AppState reduce(const AppState& state, const Action& action) {
         }
 
         case ActionType::TIMER_500MS_ELAPSED: {
-            // Timer toggle - no state change needed (flag used directly in render)
+            // Toggle cursor blink state
+            next.cursorBlink = !state.cursorBlink;
             break;
         }
 

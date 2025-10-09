@@ -4,60 +4,54 @@
 #include "AppState.h"
 
 /**
- * @brief Base renderer interface
- *
- * Pure function: state → pixels
- * Different implementations for different screens.
- */
-class Renderer {
-public:
-    virtual ~Renderer() = default;
-
-    /**
-     * @brief Render state to display
-     * @param state Current application state
-     */
-    virtual void render(const AppState& state) = 0;
-};
-
-/**
  * @brief Boot screen renderer
+ *
+ * Pure function: (state, display) → void
+ * Templated to accept any display type (U8G2 or MockU8G2)
  */
-class BootRenderer : public Renderer {
+class BootRenderer {
 public:
-    void render(const AppState& state) override;
+    template<typename Display>
+    void render(const AppState& state, Display& display);
 };
 
 /**
  * @brief Capability display renderer
  */
-class CapabilityRenderer : public Renderer {
+class CapabilityRenderer {
 public:
-    void render(const AppState& state) override;
+    template<typename Display>
+    void render(const AppState& state, Display& display);
 };
 
 /**
  * @brief Normal operating mode renderer (PPS/PDO/QC)
  */
-class NormalRenderer : public Renderer {
+class NormalRenderer {
 public:
-    void render(const AppState& state) override;
+    template<typename Display>
+    void render(const AppState& state, Display& display);
 };
 
 /**
  * @brief Energy tracking renderer
  */
-class EnergyRenderer : public Renderer {
+class EnergyRenderer {
 public:
-    void render(const AppState& state) override;
+    template<typename Display>
+    void render(const AppState& state, Display& display);
 };
 
 /**
  * @brief Menu renderer
  */
-class MenuRenderer : public Renderer {
+class MenuRenderer {
 public:
-    void render(const AppState& state) override;
+    template<typename Display>
+    void render(const AppState& state, Display& display);
 };
+
+// Template implementations (must be in header for templates)
+#include "RendererImpl.h"
 
 #endif // RENDERER_H

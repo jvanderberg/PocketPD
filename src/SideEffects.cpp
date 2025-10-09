@@ -64,15 +64,34 @@ void SideEffects::handlePowerSupplyChange(const AppState& prevState, const AppSt
 
     Hardware& hw = Hardware::get();
 
-    // Only send commands in PPS mode (PDO is read-only)
-    if (newState.currentState == State::NORMAL_PPS) {
-        hw.usbpd.setSupplyVoltageCurrent(newState.targetVoltage, newState.targetCurrent);
+    // Apply bounds and send to hardware
+    int voltage = newState.targetVoltage;
+    int current = newState.targetCurrent;
+
+    if (newState.currentState == State::NORMAL_PPS && hw.usbpd.existPPS) {
+        // PPS mode: constrain to PPS limits
+        int minV = hw.usbpd.getPPSMinVoltage(hw.usbpd.getPPSIndex());
+        int maxV = hw.usbpd.getPPSMaxVoltage(hw.usbpd.getPPSIndex());
+        int maxC = hw.usbpd.getPPSMaxCurrent(hw.usbpd.getPPSIndex());
+
+        voltage = constrain(voltage, minV, maxV);
+        current = constrain(current, 1000, maxC);
+
+        hw.usbpd.setSupplyVoltageCurrent(voltage, current);
+    } else if (newState.currentState == State::NORMAL_PDO) {
+        // PDO mode: use fixed values from PDO
+        voltage = constrain(voltage, 5000, 20000);
+        hw.usbpd.setVoltage(voltage);
+    } else if (newState.currentState == State::NORMAL_QC) {
+        // QC mode: 5V to 20V range
+        voltage = constrain(voltage, 5000, 20000);
+        hw.usbpd.setVoltage(voltage);
     }
 
     Serial.print("Power supply change: ");
-    Serial.print(newState.targetVoltage);
+    Serial.print(voltage);
     Serial.print("mV @ ");
-    Serial.print(newState.targetCurrent);
+    Serial.print(current);
     Serial.println("mA");
 }
 
