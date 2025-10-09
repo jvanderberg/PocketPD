@@ -1,0 +1,118 @@
+#include "AppState.h"
+#include "SideEffects.h"
+#include "Hardware.h"
+
+/**
+ * @brief Apply all side effects based on state changes
+ *
+ * Called AFTER reducer runs. Compares old vs new state and performs
+ * hardware actions only when specific fields changed.
+ *
+ * Note: Caller should check newState.dirty(prevState) before calling.
+ */
+void SideEffects::apply(const AppState& prevState, const AppState& newState) {
+    handleStateTransition(prevState, newState);
+    handleOutputChange(prevState, newState);
+    handlePowerSupplyChange(prevState, newState);
+    handleEEPROMSave(prevState, newState);
+}
+
+/**
+ * @brief Handle state transitions requiring initialization
+ */
+void SideEffects::handleStateTransition(const AppState& prevState, const AppState& newState) {
+    if (prevState.currentState == newState.currentState) {
+        return;  // No state transition
+    }
+
+    Hardware& hw = Hardware::get();
+
+    // Handle entering OBTAIN state
+    if (newState.currentState == State::OBTAIN && !newState.obtainInitialized) {
+        hw.usbpd.begin();
+        Serial.println("USB-PD negotiation started");
+    }
+
+    Serial.print("State transition: ");
+    Serial.print(static_cast<int>(prevState.currentState));
+    Serial.print(" -> ");
+    Serial.println(static_cast<int>(newState.currentState));
+}
+
+/**
+ * @brief Handle output enable/disable GPIO
+ *
+ * When state.outputEnabled changes, update the physical GPIO pin.
+ */
+void SideEffects::handleOutputChange(const AppState& prevState, const AppState& newState) {
+    if (prevState.outputEnabled != newState.outputEnabled) {
+        digitalWrite(pin_output_Enable, newState.outputEnabled ? HIGH : LOW);
+
+        Serial.print("Output ");
+        Serial.println(newState.outputEnabled ? "ENABLED" : "DISABLED");
+    }
+}
+
+/**
+ * @brief Handle voltage/current changes (USB-PD I2C commands)
+ */
+void SideEffects::handlePowerSupplyChange(const AppState& prevState, const AppState& newState) {
+    if (prevState.targetVoltage == newState.targetVoltage &&
+        prevState.targetCurrent == newState.targetCurrent) {
+        return;  // No change
+    }
+
+    Hardware& hw = Hardware::get();
+
+    // Only send commands in PPS mode (PDO is read-only)
+    if (newState.currentState == State::NORMAL_PPS) {
+        hw.usbpd.setSupplyVoltageCurrent(newState.targetVoltage, newState.targetCurrent);
+    }
+
+    Serial.print("Power supply change: ");
+    Serial.print(newState.targetVoltage);
+    Serial.print("mV @ ");
+    Serial.print(newState.targetCurrent);
+    Serial.println("mA");
+}
+
+
+/**
+ * @brief Handle EEPROM saves with debouncing
+ *
+ * Call this as many times as you want. It will only actually save to EEPROM
+ * after EEPROM_SAVE_INTERVAL has elapsed since the last call.
+ *
+ * This prevents wear on flash when user is rapidly changing settings.
+ */
+void SideEffects::handleEEPROMSave(const AppState& prevState, const AppState& newState) {
+    static AppState pendingState;
+    static uint32_t lastUpdateTime = 0;
+    static bool hasPendingSave = false;
+
+    // Check if settings changed
+    bool settingsChanged = (prevState.targetVoltage != newState.targetVoltage ||
+                           prevState.targetCurrent != newState.targetCurrent);
+
+    if (settingsChanged || newState.forceSave) {
+        // Update pending state and reset timer
+        pendingState = newState;
+        lastUpdateTime = millis();
+        hasPendingSave = true;
+    }
+
+    // Check if enough time has elapsed to actually save
+    if (hasPendingSave && (millis() - lastUpdateTime >= EEPROM_SAVE_INTERVAL || newState.forceSave)) {
+        Hardware& hw = Hardware::get();
+
+        Settings settings;
+        settings.targetVoltage = pendingState.targetVoltage;
+        settings.targetCurrent = pendingState.targetCurrent;
+        settings.menuPosition = hw.menu.menuPosition;
+
+        if (hw.eepromHandler.saveSettings(settings)) {
+            hasPendingSave = false;
+            Serial.println("Settings saved to EEPROM");
+        }
+    }
+}
