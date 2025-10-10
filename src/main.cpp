@@ -5,6 +5,7 @@
 #include "SideEffects.h"
 #include "ViewManager.h"
 #include "Hardware.h"
+#include "Logger.h"
 #include <U8g2lib.h>
 
 // Global state
@@ -113,12 +114,34 @@ void loadMenuItems() {
 void setup() {
     Serial.begin(115200);
 
-    // Wait 5 seconds for serial monitor to connect
-    delay(5000);
-    Serial.println("\n\n=== PocketPD Starting ===");
+#ifdef TEST_MODE
+    // In test mode, wait for user to connect serial monitor
+    Hardware& hw = Hardware::get();
+    hw.init();
+    hw.u8g2.clearBuffer();
+    hw.u8g2.setFont(u8g2_font_profont12_tr);
+    hw.u8g2.drawStr(0, 20, "TEST MODE");
+    hw.u8g2.drawStr(0, 35, "Connect serial");
+    hw.u8g2.drawStr(0, 50, "Press any button");
+    hw.u8g2.sendBuffer();
+
+    // Wait for button press
+    while (!hw.button_encoder.isButtonPressed() &&
+           !hw.button_output.isButtonPressed() &&
+           !hw.button_selectVI.isButtonPressed()) {
+        hw.button_encoder.checkButton();
+        hw.button_output.checkButton();
+        hw.button_selectVI.checkButton();
+        delay(10);
+    }
+
+    Logger::println("\n\n=== PocketPD Starting (TEST MODE) ===");
+#else
+    Logger::println("\n\n=== PocketPD Starting ===");
 
     Hardware& hw = Hardware::get();
     hw.init();
+#endif
 
     // Initialize state
     currentState.currentState = State::BOOT;
@@ -130,13 +153,13 @@ void setup() {
         currentState.targetVoltage = loadedSettings.targetVoltage;
         currentState.targetCurrent = loadedSettings.targetCurrent;
         currentState.menuPosition = loadedSettings.menuPosition;
-        Serial.printf("Settings loaded from EEPROM: V=%dmV, I=%dmA, Menu=%d\n",
+        Logger::printf("Settings loaded from EEPROM: V=%dmV, I=%dmA, Menu=%d\n",
                       loadedSettings.targetVoltage, loadedSettings.targetCurrent, loadedSettings.menuPosition);
-        Serial.printf("After loading into currentState: V=%dmV, I=%dmA\n",
+        Logger::printf("After loading into currentState: V=%dmV, I=%dmA\n",
                       currentState.targetVoltage, currentState.targetCurrent);
     } else {
         // Use defaults already set in AppState
-        Serial.println("Using default settings");
+        Logger::println("Using default settings");
     }
 
     // Initial render
@@ -245,7 +268,7 @@ void loop() {
     // FPS reporting (every 5 seconds)
     if (now - lastFpsReport >= 5000) {
         float fps = fpsCounter / 5.0f;
-        Serial.printf("Render FPS: %.1f (%.1f%% of target 30 FPS)\n", fps, (fps / 30.0f) * 100.0f);
+        Logger::printf("Render FPS: %.1f (%.1f%% of target 30 FPS)\n", fps, (fps / 30.0f) * 100.0f);
         fpsCounter = 0;
         lastFpsReport = now;
     }

@@ -1,6 +1,7 @@
 #include "AppState.h"
 #include "SideEffects.h"
 #include "Hardware.h"
+#include "Logger.h"
 
 /**
  * @brief Apply all side effects based on state changes
@@ -30,13 +31,13 @@ void SideEffects::handleStateTransition(const AppState& prevState, const AppStat
     // Handle entering OBTAIN state
     if (newState.currentState == State::OBTAIN && !newState.obtainInitialized) {
         hw.usbpd.begin();
-        Serial.println("USB-PD negotiation started");
+        Logger::println("USB-PD negotiation started");
     }
 
-    Serial.print("State transition: ");
-    Serial.print(static_cast<int>(prevState.currentState));
-    Serial.print(" -> ");
-    Serial.println(static_cast<int>(newState.currentState));
+    Logger::print("State transition: ");
+    Logger::print(static_cast<int>(prevState.currentState));
+    Logger::print(" -> ");
+    Logger::println(static_cast<int>(newState.currentState));
 }
 
 /**
@@ -49,10 +50,10 @@ void SideEffects::handleOutputChange(const AppState& prevState, const AppState& 
 #ifndef TEST_MODE
         digitalWrite(pin_output_Enable, newState.outputEnabled ? HIGH : LOW);
 #endif
-        Serial.print("Output ");
-        Serial.println(newState.outputEnabled ? "ENABLED" : "DISABLED");
+        Logger::print("Output ");
+        Logger::println(newState.outputEnabled ? "ENABLED" : "DISABLED");
 #ifdef TEST_MODE
-        Serial.println("  (TEST MODE - GPIO not toggled)");
+        Logger::println("  (TEST MODE - GPIO not toggled)");
 #endif
     }
 }
@@ -97,13 +98,13 @@ void SideEffects::handlePowerSupplyChange(const AppState& prevState, const AppSt
     int current = newState.targetCurrent;
 #endif
 
-    Serial.print("Power supply change: ");
-    Serial.print(voltage);
-    Serial.print("mV @ ");
-    Serial.print(current);
-    Serial.println("mA");
+    Logger::print("Power supply change: ");
+    Logger::print(voltage);
+    Logger::print("mV @ ");
+    Logger::print(current);
+    Logger::println("mA");
 #ifdef TEST_MODE
-    Serial.println("  (TEST MODE - USB-PD not commanded)");
+    Logger::println("  (TEST MODE - USB-PD not commanded)");
 #endif
 }
 
@@ -148,7 +149,7 @@ void SideEffects::handleEEPROMSave(const AppState& prevState, const AppState& ne
             if (hw.eepromHandler.saveSettings(settings)) {
                 hasPendingSave = false;
                 lastSavedVersion = pendingState.version;
-                Serial.println("Settings saved to EEPROM");
+                Logger::println("Settings saved to EEPROM");
             }
         } else {
             // Already saved this version, clear pending flag

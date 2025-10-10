@@ -1,4 +1,5 @@
 #include "StateReducer.h"
+#include "Logger.h"
 
 // Configuration constants (in Flash/ROM)
 static constexpr int VOLTAGE_INCREMENTS[3] = {20, 100, 1000};  // mV
@@ -22,48 +23,48 @@ static void selectMenuItem(AppState& next, const AppState& state, unsigned long 
     const MenuItem& selected = state.menuItems[state.menuPosition];
 
 #ifndef UNIT_TEST
-    Serial.print("selectMenuItem: current V=");
-    Serial.print(state.targetVoltage);
-    Serial.print("mV, I=");
-    Serial.print(state.targetCurrent);
-    Serial.println("mA");
+    Logger::print("selectMenuItem: current V=");
+    Logger::print(state.targetVoltage);
+    Logger::print("mV, I=");
+    Logger::print(state.targetCurrent);
+    Logger::println("mA");
 #endif
 
     if (selected.isPPS) {
         next.currentState = State::NORMAL_PPS;
 #ifndef UNIT_TEST
-        Serial.print("  PPS range: ");
-        Serial.print(selected.voltage_mv);
-        Serial.print("-");
-        Serial.print(selected.maxVoltage_mv);
-        Serial.print("mV @ ");
-        Serial.print(selected.maxCurrent_ma);
-        Serial.println("mA");
+        Logger::print("  PPS range: ");
+        Logger::print(selected.voltage_mv);
+        Logger::print("-");
+        Logger::print(selected.maxVoltage_mv);
+        Logger::print("mV @ ");
+        Logger::print(selected.maxCurrent_ma);
+        Logger::println("mA");
 #endif
 
         // Keep existing voltage/current if valid for this PPS item, otherwise use defaults
         if (state.targetVoltage < selected.voltage_mv || state.targetVoltage > selected.maxVoltage_mv) {
             next.targetVoltage = selected.voltage_mv;  // Use min voltage as default
 #ifndef UNIT_TEST
-            Serial.print("  Voltage out of range, using default: ");
-            Serial.println(next.targetVoltage);
+            Logger::print("  Voltage out of range, using default: ");
+            Logger::println(next.targetVoltage);
 #endif
         } else {
 #ifndef UNIT_TEST
-            Serial.print("  Voltage in range, preserving: ");
-            Serial.println(state.targetVoltage);
+            Logger::print("  Voltage in range, preserving: ");
+            Logger::println(state.targetVoltage);
 #endif
         }
         if (state.targetCurrent < 1000 || state.targetCurrent > selected.maxCurrent_ma) {
             next.targetCurrent = selected.maxCurrent_ma;  // Use max current as default
 #ifndef UNIT_TEST
-            Serial.print("  Current out of range, using default: ");
-            Serial.println(next.targetCurrent);
+            Logger::print("  Current out of range, using default: ");
+            Logger::println(next.targetCurrent);
 #endif
         } else {
 #ifndef UNIT_TEST
-            Serial.print("  Current in range, preserving: ");
-            Serial.println(state.targetCurrent);
+            Logger::print("  Current in range, preserving: ");
+            Logger::println(state.targetCurrent);
 #endif
         }
     } else {
@@ -72,16 +73,16 @@ static void selectMenuItem(AppState& next, const AppState& state, unsigned long 
         next.targetVoltage = selected.voltage_mv;
         next.targetCurrent = selected.maxCurrent_ma;
 #ifndef UNIT_TEST
-        Serial.println("  PDO: using fixed values");
+        Logger::println("  PDO: using fixed values");
 #endif
     }
 
 #ifndef UNIT_TEST
-    Serial.print("  Result: V=");
-    Serial.print(next.targetVoltage);
-    Serial.print("mV, I=");
-    Serial.print(next.targetCurrent);
-    Serial.println("mA");
+    Logger::print("  Result: V=");
+    Logger::print(next.targetVoltage);
+    Logger::print("mV, I=");
+    Logger::print(next.targetCurrent);
+    Logger::println("mA");
 #endif
 
     next.startTime = timestamp;
