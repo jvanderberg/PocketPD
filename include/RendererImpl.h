@@ -41,48 +41,11 @@ void BootRenderer::render(const AppState& state, Display& display) {
 /**
  * @brief Capability display renderer
  *
- * Displays available power profiles from menu items
+ * Displays available power profiles from menu items (no cursor)
  */
 template<typename Display>
 void CapabilityRenderer::render(const AppState& state, Display& display) {
-    display.clearBuffer();
-
-    if (state.numMenuItems == 0) {
-        display.setFontMode(1);
-        display.setFont(u8g2_font_6x13_tr);
-        display.drawStr(8, 34, "No Profile Detected");
-        display.sendBuffer();
-        return;
-    }
-
-    display.setFontMode(1);
-    display.setBitmapMode(1);
-    display.setFont(u8g2_font_profont11_tr);
-
-    // Print menu items as capabilities
-    for (int i = 0; i < state.numMenuItems; i++) {
-        int linelocation = 9 * (i + 1);
-        const MenuItem& item = state.menuItems[i];
-
-        display.setCursor(5, linelocation);
-        if (item.isPPS) {
-            display.print("PPS: ");
-            display.print(item.voltage_mv / 1000.0, 1);
-            display.print("V~");
-            display.print(item.maxVoltage_mv / 1000.0, 1);
-            display.print("V @ ");
-            display.print(item.maxCurrent_ma / 1000.0, 0);
-            display.print("A");
-        } else {
-            display.print("PDO: ");
-            display.print(item.voltage_mv / 1000.0, 0);
-            display.print("V @ ");
-            display.print(item.maxCurrent_ma / 1000.0, 0);
-            display.print("A");
-        }
-    }
-
-    display.sendBuffer();
+    renderMenuItems(state, display, false);
 }
 
 /**
@@ -389,11 +352,20 @@ void ChartRenderer::render(const AppState& state, Display& display) {
 }
 
 /**
- * @brief Menu renderer
+ * @brief Helper function to render menu items (shared by CapabilityRenderer and MenuRenderer)
  */
 template<typename Display>
-void MenuRenderer::render(const AppState& state, Display& display) {
+void renderMenuItems(const AppState& state, Display& display, bool showCursor) {
     display.clearBuffer();
+
+    if (state.numMenuItems == 0) {
+        display.setFontMode(1);
+        display.setFont(u8g2_font_6x13_tr);
+        display.drawStr(8, 34, "No Profile Detected");
+        display.sendBuffer();
+        return;
+    }
+
     display.setFontMode(1);
     display.setBitmapMode(1);
     display.setFont(u8g2_font_profont11_tr);
@@ -403,8 +375,8 @@ void MenuRenderer::render(const AppState& state, Display& display) {
         int linelocation = 9 * (i + 1);
         const MenuItem& item = state.menuItems[i];
 
+        display.setCursor(5, linelocation);
         if (item.isPPS) {
-            display.setCursor(5, linelocation);
             display.print("PPS: ");
             display.print(item.voltage_mv / 1000.0, 1);
             display.print("V~");
@@ -413,7 +385,6 @@ void MenuRenderer::render(const AppState& state, Display& display) {
             display.print(item.maxCurrent_ma / 1000.0, 0);
             display.print("A");
         } else {
-            display.setCursor(5, linelocation);
             display.print("PDO: ");
             display.print(item.voltage_mv / 1000.0, 0);
             display.print("V @ ");
@@ -421,14 +392,22 @@ void MenuRenderer::render(const AppState& state, Display& display) {
             display.print("A");
         }
 
-        // Draw selection cursor
-        if (i == state.menuPosition) {
+        // Draw selection cursor if requested
+        if (showCursor && i == state.menuPosition) {
             display.setCursor(0, linelocation);
             display.print(">");
         }
     }
 
     display.sendBuffer();
+}
+
+/**
+ * @brief Menu renderer (with selection cursor)
+ */
+template<typename Display>
+void MenuRenderer::render(const AppState& state, Display& display) {
+    renderMenuItems(state, display, true);
 }
 
 #endif // RENDERER_IMPL_H
