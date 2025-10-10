@@ -2,7 +2,7 @@
 #include "AppState.h"
 #include "Action.h"
 #include "StateReducer.h"
-#include "RenderManager.h"
+#include "ViewManager.h"
 #include "MockU8G2.h"
 
 /**
@@ -18,7 +18,7 @@ class TestHarness {
 private:
     AppState state;
     MockU8G2 display;
-    RenderManager<MockU8G2> renderManager;
+    ViewManager<MockU8G2> viewManager;
 
 public:
     TestHarness() {
@@ -35,7 +35,7 @@ public:
         state.menuPosition = 0;
 
         // Render initial state
-        renderManager.render(state, display);
+        viewManager.render(state, display);
     }
 
     /**
@@ -49,7 +49,7 @@ public:
 
         // Auto-render if state changed (like real dispatch)
         if (state.dirty(prev)) {
-            renderManager.render(state, display);
+            viewManager.render(state, display);
         }
     }
 

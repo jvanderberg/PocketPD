@@ -3,7 +3,7 @@
 #include "Action.h"
 #include "StateReducer.h"
 #include "SideEffects.h"
-#include "RenderManager.h"
+#include "ViewManager.h"
 #include "Hardware.h"
 #include <U8g2lib.h>
 
@@ -12,7 +12,7 @@ AppState currentState;
 AppState previousState;
 
 // Render manager
-RenderManager<U8G2> renderManager;
+ViewManager<U8G2> viewManager;
 static bool renderRequested = false;
 
 // Forward declarations
@@ -140,7 +140,7 @@ void setup() {
     }
 
     // Initial render
-    renderManager.render(currentState, hw.u8g2);
+    viewManager.render(currentState, hw.u8g2);
 }
 
 void loop() {
@@ -236,7 +236,7 @@ void loop() {
 
         // Render display only if state changed (to avoid blocking button polling unnecessarily)
         if (renderRequested) {
-            renderManager.render(currentState, hw.u8g2);
+            viewManager.render(currentState, hw.u8g2);
             renderRequested = false;
             fpsCounter++;
         }

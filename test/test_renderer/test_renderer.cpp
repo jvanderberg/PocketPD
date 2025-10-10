@@ -1,6 +1,6 @@
 #include <unity.h>
 #include "AppState.h"
-#include "Renderer.h"
+#include "ViewManager.h"
 #include "MockU8G2.h"
 
 // Test helper to create a default state
@@ -19,7 +19,7 @@ static AppState createDefaultState() {
     return state;
 }
 
-// ===== NormalRenderer Tests =====
+// ===== NormalView Tests =====
 
 void test_normal_renderer_shows_voltage() {
     AppState state = createDefaultState();
@@ -27,9 +27,9 @@ void test_normal_renderer_shows_voltage() {
     state.vbus_voltage_mv = 12340;  // 12.34V
 
     MockU8G2 display;
-    NormalRenderer renderer;
+    NormalView view;
 
-    renderer.render(state, display);
+    view.render(state, display);
 
     TEST_ASSERT_TRUE(display.contains("12.34"));
 }
@@ -40,9 +40,9 @@ void test_normal_renderer_shows_current() {
     state.ina_current_ma = 2500;  // 2.5A
 
     MockU8G2 display;
-    NormalRenderer renderer;
+    NormalView view;
 
-    renderer.render(state, display);
+    view.render(state, display);
 
     TEST_ASSERT_TRUE(display.contains("2.50"));
 }
@@ -52,9 +52,9 @@ void test_normal_renderer_shows_pps_protocol() {
     state.currentState = State::NORMAL_PPS;
 
     MockU8G2 display;
-    NormalRenderer renderer;
+    NormalView view;
 
-    renderer.render(state, display);
+    view.render(state, display);
 
     TEST_ASSERT_TRUE(display.contains("PPS"));
 }
@@ -64,9 +64,9 @@ void test_normal_renderer_shows_pdo_protocol() {
     state.currentState = State::NORMAL_PDO;
 
     MockU8G2 display;
-    NormalRenderer renderer;
+    NormalView view;
 
-    renderer.render(state, display);
+    view.render(state, display);
 
     TEST_ASSERT_TRUE(display.contains("PDO"));
 }
@@ -76,9 +76,9 @@ void test_normal_renderer_shows_cv_mode() {
     state.supply_mode = MODE_CV;
 
     MockU8G2 display;
-    NormalRenderer renderer;
+    NormalView view;
 
-    renderer.render(state, display);
+    view.render(state, display);
 
     TEST_ASSERT_TRUE(display.contains("CV"));
 }
@@ -88,9 +88,9 @@ void test_normal_renderer_shows_cc_mode() {
     state.supply_mode = MODE_CC;
 
     MockU8G2 display;
-    NormalRenderer renderer;
+    NormalView view;
 
-    renderer.render(state, display);
+    view.render(state, display);
 
     TEST_ASSERT_TRUE(display.contains("CC"));
 }
@@ -101,9 +101,9 @@ void test_normal_renderer_shows_target_voltage_in_pps() {
     state.targetVoltage = 9000;  // 9000mV
 
     MockU8G2 display;
-    NormalRenderer renderer;
+    NormalView view;
 
-    renderer.render(state, display);
+    view.render(state, display);
 
     TEST_ASSERT_TRUE(display.contains("9000"));
     TEST_ASSERT_TRUE(display.contains("mV"));
@@ -115,9 +115,9 @@ void test_normal_renderer_shows_target_current_in_pps() {
     state.targetCurrent = 3000;  // 3000mA
 
     MockU8G2 display;
-    NormalRenderer renderer;
+    NormalView view;
 
-    renderer.render(state, display);
+    view.render(state, display);
 
     TEST_ASSERT_TRUE(display.contains("3000"));
     TEST_ASSERT_TRUE(display.contains("mA"));
@@ -128,9 +128,9 @@ void test_normal_renderer_shows_animation_when_output_enabled() {
     state.outputEnabled = true;
 
     MockU8G2 display;
-    NormalRenderer renderer;
+    NormalView view;
 
-    renderer.render(state, display);
+    view.render(state, display);
 
     TEST_ASSERT_TRUE(display.contains("[XBMP]"));
 }
@@ -143,9 +143,9 @@ void test_normal_renderer_shows_usbpd_voltage_when_output_disabled() {
     state.usbpd_voltage_mv = 12000;      // USB-PD negotiated 12V
 
     MockU8G2 display;
-    NormalRenderer renderer;
+    NormalView view;
 
-    renderer.render(state, display);
+    view.render(state, display);
 
     // Should show USB-PD voltage (12V), not INA voltage (0V)
     TEST_ASSERT_TRUE(display.contains("12.00"));
@@ -153,7 +153,7 @@ void test_normal_renderer_shows_usbpd_voltage_when_output_disabled() {
     TEST_ASSERT_TRUE(display.contains("0.00"));
 }
 
-// ===== EnergyRenderer Tests =====
+// ===== EnergyView Tests =====
 
 void test_energy_renderer_shows_voltage() {
     AppState state = createDefaultState();
@@ -161,9 +161,9 @@ void test_energy_renderer_shows_voltage() {
     state.vbus_voltage_mv = 5000;  // 5.00V
 
     MockU8G2 display;
-    EnergyRenderer renderer;
+    EnergyView view;
 
-    renderer.render(state, display);
+    view.render(state, display);
 
     TEST_ASSERT_TRUE(display.contains("5.00V"));
 }
@@ -174,9 +174,9 @@ void test_energy_renderer_shows_current() {
     state.ina_current_ma = 1500;  // 1.50A
 
     MockU8G2 display;
-    EnergyRenderer renderer;
+    EnergyView view;
 
-    renderer.render(state, display);
+    view.render(state, display);
 
     TEST_ASSERT_TRUE(display.contains("1.50A"));
 }
@@ -186,9 +186,9 @@ void test_energy_renderer_shows_watt_hours() {
     state.accumulatedWh = 1.234;
 
     MockU8G2 display;
-    EnergyRenderer renderer;
+    EnergyView view;
 
-    renderer.render(state, display);
+    view.render(state, display);
 
     TEST_ASSERT_TRUE(display.contains("1.23"));
     TEST_ASSERT_TRUE(display.contains("Wh"));
@@ -199,9 +199,9 @@ void test_energy_renderer_shows_amp_hours() {
     state.accumulatedAh = 0.567;
 
     MockU8G2 display;
-    EnergyRenderer renderer;
+    EnergyView view;
 
-    renderer.render(state, display);
+    view.render(state, display);
 
     TEST_ASSERT_TRUE(display.contains("0.57"));
     TEST_ASSERT_TRUE(display.contains("Ah"));
@@ -214,9 +214,9 @@ void test_energy_renderer_shows_watts() {
     state.ina_current_ma = 2000;   // 2A = 10W
 
     MockU8G2 display;
-    EnergyRenderer renderer;
+    EnergyView view;
 
-    renderer.render(state, display);
+    view.render(state, display);
 
     TEST_ASSERT_TRUE(display.contains("10"));
     TEST_ASSERT_TRUE(display.contains("W"));
@@ -227,9 +227,9 @@ void test_energy_renderer_shows_cv_mode() {
     state.supply_mode = MODE_CV;
 
     MockU8G2 display;
-    EnergyRenderer renderer;
+    EnergyView view;
 
-    renderer.render(state, display);
+    view.render(state, display);
 
     TEST_ASSERT_TRUE(display.contains("CV"));
 }
@@ -239,14 +239,14 @@ void test_energy_renderer_shows_cc_mode() {
     state.supply_mode = MODE_CC;
 
     MockU8G2 display;
-    EnergyRenderer renderer;
+    EnergyView view;
 
-    renderer.render(state, display);
+    view.render(state, display);
 
     TEST_ASSERT_TRUE(display.contains("CC"));
 }
 
-// ===== MenuRenderer Tests =====
+// ===== MenuView Tests =====
 
 void test_menu_renderer_shows_pps_item() {
     AppState state = createDefaultState();
@@ -258,9 +258,9 @@ void test_menu_renderer_shows_pps_item() {
     state.menuItems[0].maxCurrent_ma = 5000;   // 5A
 
     MockU8G2 display;
-    MenuRenderer renderer;
+    MenuView view;
 
-    renderer.render(state, display);
+    view.render(state, display);
 
     TEST_ASSERT_TRUE(display.contains("PPS"));
     TEST_ASSERT_TRUE(display.contains("3.3"));
@@ -277,9 +277,9 @@ void test_menu_renderer_shows_pdo_item() {
     state.menuItems[0].maxCurrent_ma = 3000;  // 3A
 
     MockU8G2 display;
-    MenuRenderer renderer;
+    MenuView view;
 
-    renderer.render(state, display);
+    view.render(state, display);
 
     TEST_ASSERT_TRUE(display.contains("PDO"));
     TEST_ASSERT_TRUE(display.contains("9"));
@@ -300,9 +300,9 @@ void test_menu_renderer_shows_selection_cursor() {
     state.menuItems[1].maxCurrent_ma = 5000;
 
     MockU8G2 display;
-    MenuRenderer renderer;
+    MenuView view;
 
-    renderer.render(state, display);
+    view.render(state, display);
 
     TEST_ASSERT_TRUE(display.contains(">"));
 }
@@ -323,9 +323,9 @@ void test_menu_renderer_shows_multiple_items() {
     state.menuItems[2].maxCurrent_ma = 5000;
 
     MockU8G2 display;
-    MenuRenderer renderer;
+    MenuView view;
 
-    renderer.render(state, display);
+    view.render(state, display);
 
     // Should contain all three items
     TEST_ASSERT_TRUE(display.contains("5"));
@@ -333,7 +333,7 @@ void test_menu_renderer_shows_multiple_items() {
     TEST_ASSERT_TRUE(display.contains("21"));
 }
 
-// ===== CapabilityRenderer Tests =====
+// ===== CapabilityView Tests =====
 
 void test_capability_renderer_shows_no_profile_when_empty() {
     AppState state = createDefaultState();
@@ -341,9 +341,9 @@ void test_capability_renderer_shows_no_profile_when_empty() {
     state.numMenuItems = 0;
 
     MockU8G2 display;
-    CapabilityRenderer renderer;
+    CapabilityView view;
 
-    renderer.render(state, display);
+    view.render(state, display);
 
     TEST_ASSERT_TRUE(display.contains("No Profile"));
 }
@@ -358,9 +358,9 @@ void test_capability_renderer_shows_pps_capability() {
     state.menuItems[0].maxCurrent_ma = 5000;
 
     MockU8G2 display;
-    CapabilityRenderer renderer;
+    CapabilityView view;
 
-    renderer.render(state, display);
+    view.render(state, display);
 
     TEST_ASSERT_TRUE(display.contains("PPS"));
     TEST_ASSERT_TRUE(display.contains("3.3"));
@@ -376,25 +376,25 @@ void test_capability_renderer_shows_pdo_capability() {
     state.menuItems[0].maxCurrent_ma = 2000;
 
     MockU8G2 display;
-    CapabilityRenderer renderer;
+    CapabilityView view;
 
-    renderer.render(state, display);
+    view.render(state, display);
 
     TEST_ASSERT_TRUE(display.contains("PDO"));
     TEST_ASSERT_TRUE(display.contains("12"));
     TEST_ASSERT_TRUE(display.contains("2"));
 }
 
-// ===== BootRenderer Tests =====
+// ===== BootView Tests =====
 
 void test_boot_renderer_shows_version() {
     AppState state = createDefaultState();
     state.currentState = State::BOOT;
 
     MockU8G2 display;
-    BootRenderer renderer;
+    BootView view;
 
-    renderer.render(state, display);
+    view.render(state, display);
 
     TEST_ASSERT_TRUE(display.contains("FW:"));
     TEST_ASSERT_TRUE(display.contains("[BITMAP]"));
