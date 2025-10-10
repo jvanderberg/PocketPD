@@ -15,7 +15,8 @@ enum class State
     NORMAL_PPS,
     NORMAL_PDO,
     NORMAL_QC,
-    MENU
+    MENU,
+    HELP
 };
 
 enum Supply_Mode
@@ -43,6 +44,7 @@ enum Output_Display_Mode
  */
 struct MenuItem {
     bool isPPS;                   // true = PPS, false = PDO
+    bool isHelp;                  // true = Help menu item
     int voltage_mv;               // For PDO: fixed voltage; for PPS: min voltage
     int maxVoltage_mv;            // For PPS: max voltage (unused for PDO)
     int maxCurrent_ma;            // Maximum current
@@ -91,6 +93,9 @@ struct AppState {
     // ===== Encoder State =====
     int encoder_position = 0;
     int encoder_newPos = 0;
+
+    // ===== Help State =====
+    int helpScrollIndex = 0;          // Current scroll position in help text
 
     // ===== Timing State =====
     unsigned long startTime = 0;      // State transition timestamp

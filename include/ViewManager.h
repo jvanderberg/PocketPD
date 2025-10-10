@@ -8,6 +8,7 @@
 #include "views/EnergyView.h"
 #include "views/ChartView.h"
 #include "views/MenuView.h"
+#include "views/HelpView.h"
 
 /**
  * @brief Manages all views and dispatches rendering based on state
@@ -35,6 +36,7 @@ private:
     EnergyView energyView;
     ChartView chartView;
     MenuView menuView;
+    HelpView helpView;
 
 public:
     /**
@@ -67,6 +69,10 @@ public:
 
             case State::MENU:
                 menuView.render(state, display);
+                break;
+
+            case State::HELP:
+                helpView.render(state, display);
                 break;
 
             default:

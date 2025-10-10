@@ -30,7 +30,15 @@ static void selectMenuItem(AppState& next, const AppState& state, unsigned long 
     Logger::println("mA");
 #endif
 
-    if (selected.isPPS) {
+    if (selected.isHelp) {
+        // Help menu item selected - transition to HELP state
+        next.currentState = State::HELP;
+        next.startTime = timestamp;
+        next.helpScrollIndex = 0;  // Reset scroll position
+#ifndef UNIT_TEST
+        Logger::println("  Selected Help");
+#endif
+    } else if (selected.isPPS) {
         next.currentState = State::NORMAL_PPS;
 #ifndef UNIT_TEST
         Logger::print("  PPS range: ");
@@ -122,6 +130,17 @@ AppState reduce(const AppState& state, const Action& action) {
                 break;
             }
 
+            // In HELP state: scroll help text
+            if (state.currentState == State::HELP) {
+                next.helpScrollIndex = state.helpScrollIndex - delta;  // Negative delta scrolls down
+                // Bounds checking
+                if (next.helpScrollIndex < 0) {
+                    next.helpScrollIndex = 0;
+                }
+                // Max scroll is enforced in view based on content length
+                break;
+            }
+
             // In ADJUST_NONE mode: encoder switches display mode (works in all display modes)
             if (state.supply_adjust_mode == ADJUST_NONE) {
                 // Cycle through display modes: NORMAL -> ENERGY -> CHART -> NORMAL
@@ -192,6 +211,13 @@ AppState reduce(const AppState& state, const Action& action) {
         }
 
         case ActionType::ENCODER_BUTTON_PRESSED: {
+            // In HELP state: return to MENU
+            if (state.currentState == State::HELP) {
+                next.currentState = State::MENU;
+                next.startTime = action.timestamp;
+                break;
+            }
+
             // During OBTAIN/CAPDISPLAY: skip to initial mode
             if (state.currentState == State::OBTAIN || state.currentState == State::CAPDISPLAY) {
                 bool isPPS = state.numMenuItems > 0 &&
@@ -234,6 +260,13 @@ AppState reduce(const AppState& state, const Action& action) {
         }
 
         case ActionType::OUTPUT_BUTTON_PRESSED: {
+            // In HELP state: return to MENU
+            if (state.currentState == State::HELP) {
+                next.currentState = State::MENU;
+                next.startTime = action.timestamp;
+                break;
+            }
+
             // During OBTAIN/CAPDISPLAY: skip to initial mode
             if (state.currentState == State::OBTAIN || state.currentState == State::CAPDISPLAY) {
                 bool isPPS = state.numMenuItems > 0 &&
@@ -268,6 +301,12 @@ AppState reduce(const AppState& state, const Action& action) {
         }
 
         case ActionType::SELECTVI_BUTTON_PRESSED: {
+            // In HELP state: return to MENU
+            if (state.currentState == State::HELP) {
+                next.currentState = State::MENU;
+                next.startTime = action.timestamp;
+                break;
+            }
 
             // In PDO mode: SelectVI button is disabled (no voltage/current adjustment)
             if (state.currentState == State::NORMAL_PDO) {
@@ -339,25 +378,7 @@ AppState reduce(const AppState& state, const Action& action) {
         case ActionType::ENCODER_BUTTON_LONG_PRESSED: {
             // In MENU state: select current menu item and transition
             if (state.currentState == State::MENU && state.menuPosition < state.numMenuItems) {
-                const MenuItem& selected = state.menuItems[state.menuPosition];
-
-                if (selected.isPPS) {
-                    next.currentState = State::NORMAL_PPS;
-                    // Keep existing voltage/current if valid for this PPS item, otherwise use defaults
-                    if (state.targetVoltage < selected.voltage_mv || state.targetVoltage > selected.maxVoltage_mv) {
-                        next.targetVoltage = selected.voltage_mv;  // Use min voltage as default
-                    }
-                    if (state.targetCurrent < 1000 || state.targetCurrent > selected.maxCurrent_ma) {
-                        next.targetCurrent = selected.maxCurrent_ma;  // Use max current as default
-                    }
-                } else {
-                    next.currentState = State::NORMAL_PDO;
-                    // For PDO, always use the fixed values
-                    next.targetVoltage = selected.voltage_mv;
-                    next.targetCurrent = selected.maxCurrent_ma;
-                }
-
-                next.startTime = action.timestamp;
+                selectMenuItem(next, state, action.timestamp);
             }
             break;
         }
@@ -513,6 +534,7 @@ AppState reduce(const AppState& state, const Action& action) {
             // Populate menu items from hardware data
             for (int i = 0; i < action.payload.menuData.numItems && i < 8; i++) {
                 next.menuItems[i].isPPS = action.payload.menuData.items[i].isPPS;
+                next.menuItems[i].isHelp = action.payload.menuData.items[i].isHelp;
                 next.menuItems[i].voltage_mv = action.payload.menuData.items[i].voltage_mv;
                 next.menuItems[i].maxVoltage_mv = action.payload.menuData.items[i].maxVoltage_mv;
                 next.menuItems[i].maxCurrent_ma = action.payload.menuData.items[i].maxCurrent_ma;

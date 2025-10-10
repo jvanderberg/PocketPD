@@ -65,6 +65,7 @@ struct ActionPayload {
     struct {
         struct {
             bool isPPS;
+            bool isHelp;
             int voltage_mv;
             int maxVoltage_mv;
             int maxCurrent_ma;
@@ -162,6 +163,7 @@ struct Action {
         Action a(ActionType::MENU_ITEMS_LOADED);
         for (int i = 0; i < numItems && i < 8; i++) {
             a.payload.menuData.items[i].isPPS = items[i].isPPS;
+            a.payload.menuData.items[i].isHelp = items[i].isHelp;
             a.payload.menuData.items[i].voltage_mv = items[i].voltage_mv;
             a.payload.menuData.items[i].maxVoltage_mv = items[i].maxVoltage_mv;
             a.payload.menuData.items[i].maxCurrent_ma = items[i].maxCurrent_ma;

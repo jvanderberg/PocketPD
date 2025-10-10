@@ -30,13 +30,31 @@ void renderMenuItems(const AppState& state, Display& display, bool showCursor) {
     display.setBitmapMode(1);
     display.setFont(u8g2_font_profont11_tr);
 
-    // Render each menu item
-    for (int i = 0; i < state.numMenuItems; i++) {
-        int linelocation = 9 * (i + 1);
+    // Menu scrolling: 7 lines visible at a time
+    const int linesPerScreen = 7;
+    int scrollOffset = 0;
+
+    if (state.numMenuItems > linesPerScreen) {
+        // Calculate scroll offset to keep selected item visible
+        if (state.menuPosition < linesPerScreen) {
+            scrollOffset = 0;
+        } else if (state.menuPosition >= state.numMenuItems - linesPerScreen) {
+            scrollOffset = state.numMenuItems - linesPerScreen;
+        } else {
+            scrollOffset = state.menuPosition - linesPerScreen + 1;
+        }
+    }
+
+    // Render visible menu items
+    for (int i = scrollOffset; i < state.numMenuItems && i < scrollOffset + linesPerScreen; i++) {
+        int lineIndex = i - scrollOffset;
+        int linelocation = 9 * (lineIndex + 1);
         const MenuItem& item = state.menuItems[i];
 
         display.setCursor(5, linelocation);
-        if (item.isPPS) {
+        if (item.isHelp) {
+            display.print("Help");
+        } else if (item.isPPS) {
             display.print("PPS: ");
             display.print(item.voltage_mv / 1000.0, 1);
             display.print("V~");

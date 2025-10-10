@@ -163,7 +163,9 @@ void test_button_press_in_obtain_skips_to_normal() {
     state.numMenuItems = 2;
     state.menuPosition = 0;
     state.menuItems[0].isPPS = true;
+    state.menuItems[0].isHelp = false;
     state.menuItems[1].isPPS = false;
+    state.menuItems[1].isHelp = false;
 
     AppState newState = reduce(state, Action::outputButtonPressed());
 
@@ -730,6 +732,7 @@ void test_encoder_adjusts_voltage_when_votlage_adjust() {
     state.numMenuItems = 1;
     state.menuPosition = 0;
     state.menuItems[0].isPPS = true;
+    state.menuItems[0].isHelp = false;
     state.menuItems[0].voltage_mv = 3300;
     state.menuItems[0].maxVoltage_mv = 21000;
     state.menuItems[0].maxCurrent_ma = 5000;
@@ -771,6 +774,7 @@ void test_voltage_clamped_to_pps_limits() {
     state.numMenuItems = 1;
     state.menuPosition = 0;
     state.menuItems[0].isPPS = true;
+    state.menuItems[0].isHelp = false;
     state.menuItems[0].voltage_mv = 3300;      // Min 3.3V
     state.menuItems[0].maxVoltage_mv = 21000;  // Max 21V
     state.targetVoltage = 20000;
@@ -793,6 +797,7 @@ void test_current_clamped_to_pps_limits() {
     state.numMenuItems = 1;
     state.menuPosition = 0;
     state.menuItems[0].isPPS = true;
+    state.menuItems[0].isHelp = false;
     state.menuItems[0].maxCurrent_ma = 5000; // Max 5A
     state.targetCurrent = 4500;
     state.currentIncrementIndex = 2; // 1000mA increment
@@ -815,6 +820,7 @@ void test_menu_select_pps_transitions_to_normal_pps() {
     state.numMenuItems = 2;
     state.menuPosition = 0;
     state.menuItems[0].isPPS = true;
+    state.menuItems[0].isHelp = false;
 
     AppState newState = reduce(state, Action::encoderButtonLongPressed());
 
@@ -831,6 +837,7 @@ void test_menu_select_pps_sets_voltage_and_current() {
     state.numMenuItems = 1;
     state.menuPosition = 0;
     state.menuItems[0].isPPS = true;
+    state.menuItems[0].isHelp = false;
     state.menuItems[0].voltage_mv = 3300;      // Min voltage
     state.menuItems[0].maxVoltage_mv = 21000;  // Max voltage
     state.menuItems[0].maxCurrent_ma = 5000;
@@ -848,6 +855,7 @@ void test_menu_select_pdo_transitions_to_normal_pdo() {
     state.numMenuItems = 2;
     state.menuPosition = 1;
     state.menuItems[1].isPPS = false;
+    state.menuItems[1].isHelp = false;
 
     AppState newState = reduce(state, Action::encoderButtonLongPressed());
 
@@ -864,6 +872,7 @@ void test_menu_select_pdo_sets_voltage_and_current() {
     state.numMenuItems = 1;
     state.menuPosition = 0;
     state.menuItems[0].isPPS = false;
+    state.menuItems[0].isHelp = false;
     state.menuItems[0].voltage_mv = 5000;
     state.menuItems[0].maxCurrent_ma = 3000;
 

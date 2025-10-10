@@ -253,6 +253,7 @@ void test_menu_renderer_shows_pps_item() {
     state.currentState = State::MENU;
     state.numMenuItems = 1;
     state.menuItems[0].isPPS = true;
+    state.menuItems[0].isHelp = false;
     state.menuItems[0].voltage_mv = 3300;      // 3.3V min
     state.menuItems[0].maxVoltage_mv = 21000;  // 21V max
     state.menuItems[0].maxCurrent_ma = 5000;   // 5A
@@ -273,6 +274,7 @@ void test_menu_renderer_shows_pdo_item() {
     state.currentState = State::MENU;
     state.numMenuItems = 1;
     state.menuItems[0].isPPS = false;
+    state.menuItems[0].isHelp = false;
     state.menuItems[0].voltage_mv = 9000;     // 9V
     state.menuItems[0].maxCurrent_ma = 3000;  // 3A
 
@@ -292,9 +294,11 @@ void test_menu_renderer_shows_selection_cursor() {
     state.numMenuItems = 2;
     state.menuPosition = 1;
     state.menuItems[0].isPPS = false;
+    state.menuItems[0].isHelp = false;
     state.menuItems[0].voltage_mv = 5000;
     state.menuItems[0].maxCurrent_ma = 3000;
     state.menuItems[1].isPPS = true;
+    state.menuItems[1].isHelp = false;
     state.menuItems[1].voltage_mv = 3300;
     state.menuItems[1].maxVoltage_mv = 21000;
     state.menuItems[1].maxCurrent_ma = 5000;
@@ -312,12 +316,15 @@ void test_menu_renderer_shows_multiple_items() {
     state.currentState = State::MENU;
     state.numMenuItems = 3;
     state.menuItems[0].isPPS = false;
+    state.menuItems[0].isHelp = false;
     state.menuItems[0].voltage_mv = 5000;
     state.menuItems[0].maxCurrent_ma = 3000;
     state.menuItems[1].isPPS = false;
+    state.menuItems[1].isHelp = false;
     state.menuItems[1].voltage_mv = 9000;
     state.menuItems[1].maxCurrent_ma = 3000;
     state.menuItems[2].isPPS = true;
+    state.menuItems[2].isHelp = false;
     state.menuItems[2].voltage_mv = 3300;
     state.menuItems[2].maxVoltage_mv = 21000;
     state.menuItems[2].maxCurrent_ma = 5000;
@@ -353,6 +360,7 @@ void test_capability_renderer_shows_pps_capability() {
     state.currentState = State::CAPDISPLAY;
     state.numMenuItems = 1;
     state.menuItems[0].isPPS = true;
+    state.menuItems[0].isHelp = false;
     state.menuItems[0].voltage_mv = 3300;
     state.menuItems[0].maxVoltage_mv = 21000;
     state.menuItems[0].maxCurrent_ma = 5000;
@@ -372,6 +380,7 @@ void test_capability_renderer_shows_pdo_capability() {
     state.currentState = State::CAPDISPLAY;
     state.numMenuItems = 1;
     state.menuItems[0].isPPS = false;
+    state.menuItems[0].isHelp = false;
     state.menuItems[0].voltage_mv = 12000;
     state.menuItems[0].maxCurrent_ma = 2000;
 
@@ -383,6 +392,27 @@ void test_capability_renderer_shows_pdo_capability() {
     TEST_ASSERT_TRUE(display.contains("PDO"));
     TEST_ASSERT_TRUE(display.contains("12"));
     TEST_ASSERT_TRUE(display.contains("2"));
+}
+
+void test_menu_renderer_shows_help_item() {
+    AppState state = createDefaultState();
+    state.currentState = State::MENU;
+    state.numMenuItems = 2;
+    state.menuItems[0].isPPS = false;
+    state.menuItems[0].isHelp = false;
+    state.menuItems[0].voltage_mv = 5000;
+    state.menuItems[0].maxCurrent_ma = 3000;
+    state.menuItems[1].isPPS = false;
+    state.menuItems[1].isHelp = true;
+    state.menuItems[1].voltage_mv = 0;
+    state.menuItems[1].maxCurrent_ma = 0;
+
+    MockU8G2 display;
+    MenuView view;
+
+    view.render(state, display);
+
+    TEST_ASSERT_TRUE(display.contains("Help"));
 }
 
 // ===== BootView Tests =====
@@ -437,6 +467,7 @@ void setup() {
     RUN_TEST(test_menu_renderer_shows_pdo_item);
     RUN_TEST(test_menu_renderer_shows_selection_cursor);
     RUN_TEST(test_menu_renderer_shows_multiple_items);
+    RUN_TEST(test_menu_renderer_shows_help_item);
 
     // CapabilityRenderer tests
     RUN_TEST(test_capability_renderer_shows_no_profile_when_empty);
