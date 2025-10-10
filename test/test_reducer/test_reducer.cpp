@@ -12,7 +12,7 @@ static AppState createDefaultState() {
     state.targetCurrent = 1000;
     state.outputEnabled = false;
     state.supply_mode = MODE_CV;
-    state.supply_adjust_mode = VOTLAGE_ADJUST;
+    state.supply_adjust_mode = VOLTAGE_ADJUST;
     state.output_display_mode = OUTPUT_NORMAL;
     state.version = 0;
     return state;
@@ -68,7 +68,7 @@ void test_output_button_toggles_back() {
 void test_encoder_rotated_adjusts_voltage() {
     AppState state = createDefaultState();
     state.currentState = State::NORMAL_PPS;
-    state.supply_adjust_mode = VOTLAGE_ADJUST;
+    state.supply_adjust_mode = VOLTAGE_ADJUST;
     state.targetVoltage = 5000;
     state.voltageIncrementIndex = 2; // 1000mV increment
 
@@ -177,7 +177,7 @@ void test_button_press_in_obtain_skips_to_normal() {
 void test_encoder_button_cycles_voltage_increment() {
     AppState state = createDefaultState();
     state.currentState = State::NORMAL_PPS;
-    state.supply_adjust_mode = VOTLAGE_ADJUST;
+    state.supply_adjust_mode = VOLTAGE_ADJUST;
     state.voltageIncrementIndex = 0;
 
     AppState newState = reduce(state, Action::encoderButtonPressed());
@@ -188,7 +188,7 @@ void test_encoder_button_cycles_voltage_increment() {
 void test_increment_index_wraps_around() {
     AppState state = createDefaultState();
     state.currentState = State::NORMAL_PPS;
-    state.supply_adjust_mode = VOTLAGE_ADJUST;
+    state.supply_adjust_mode = VOLTAGE_ADJUST;
     state.voltageIncrementIndex = 2;
 
     AppState newState = reduce(state, Action::encoderButtonPressed());
@@ -201,7 +201,7 @@ void test_increment_index_wraps_around() {
 void test_selectvi_toggles_adjust_mode() {
     AppState state = createDefaultState();
     state.currentState = State::NORMAL_PPS;
-    state.supply_adjust_mode = VOTLAGE_ADJUST;
+    state.supply_adjust_mode = VOLTAGE_ADJUST;
 
     AppState newState = reduce(state, Action::selectVIButtonPressed());
 
@@ -242,7 +242,7 @@ void test_animation_counter_wraps_at_28() {
 void test_500ms_timer_toggles_cursor_blink() {
     AppState state = createDefaultState();
     state.currentState = State::NORMAL_PPS;  // Cursor blink only works in NORMAL_PPS/QC
-    state.supply_adjust_mode = VOTLAGE_ADJUST;  // Cursor only shows when actively adjusting
+    state.supply_adjust_mode = VOLTAGE_ADJUST;  // Cursor only shows when actively adjusting
     state.cursorBlink = false;
 
     AppState newState = reduce(state, Action::timer500msElapsed());
@@ -635,11 +635,11 @@ void test_selectvi_cycles_through_three_adjust_modes() {
     state.currentState = State::NORMAL_PPS;
     state.supply_adjust_mode = ADJUST_NONE;
 
-    // First press: ADJUST_NONE -> VOTLAGE_ADJUST
+    // First press: ADJUST_NONE -> VOLTAGE_ADJUST
     AppState state1 = reduce(state, Action::selectVIButtonPressed());
-    TEST_ASSERT_EQUAL(VOTLAGE_ADJUST, state1.supply_adjust_mode);
+    TEST_ASSERT_EQUAL(VOLTAGE_ADJUST, state1.supply_adjust_mode);
 
-    // Second press: VOTLAGE_ADJUST -> CURRENT_ADJUST
+    // Second press: VOLTAGE_ADJUST -> CURRENT_ADJUST
     AppState state2 = reduce(state1, Action::selectVIButtonPressed());
     TEST_ASSERT_EQUAL(CURRENT_ADJUST, state2.supply_adjust_mode);
 
@@ -685,7 +685,7 @@ void test_encoder_cycles_modes_but_doesnt_adjust_in_energy_and_chart() {
     TEST_ASSERT_EQUAL(5000, state2.targetVoltage);  // Voltage unchanged
 
     // Now test that adjustment doesn't work in ENERGY mode
-    state.supply_adjust_mode = VOTLAGE_ADJUST;  // Try to adjust voltage
+    state.supply_adjust_mode = VOLTAGE_ADJUST;  // Try to adjust voltage
     state.output_display_mode = OUTPUT_ENERGY;
 
     AppState state3 = reduce(state, Action::encoderRotated(1));
@@ -723,7 +723,7 @@ void test_selectvi_disabled_in_energy_and_chart_modes() {
 void test_encoder_adjusts_voltage_when_votlage_adjust() {
     AppState state = createDefaultState();
     state.currentState = State::NORMAL_PPS;
-    state.supply_adjust_mode = VOTLAGE_ADJUST;
+    state.supply_adjust_mode = VOLTAGE_ADJUST;
     state.output_display_mode = OUTPUT_NORMAL;
     state.targetVoltage = 5000;
     state.voltageIncrementIndex = 0; // 20mV increment
@@ -759,7 +759,7 @@ void test_output_enable_resets_to_adjust_none() {
     AppState state = createDefaultState();
     state.currentState = State::NORMAL_PPS;
     state.outputEnabled = false;
-    state.supply_adjust_mode = VOTLAGE_ADJUST; // Currently adjusting voltage
+    state.supply_adjust_mode = VOLTAGE_ADJUST; // Currently adjusting voltage
 
     AppState newState = reduce(state, Action::outputButtonPressed());
 
@@ -770,7 +770,7 @@ void test_output_enable_resets_to_adjust_none() {
 void test_voltage_clamped_to_pps_limits() {
     AppState state = createDefaultState();
     state.currentState = State::NORMAL_PPS;
-    state.supply_adjust_mode = VOTLAGE_ADJUST;
+    state.supply_adjust_mode = VOLTAGE_ADJUST;
     state.numMenuItems = 1;
     state.menuPosition = 0;
     state.menuItems[0].isPPS = true;
@@ -926,7 +926,7 @@ void test_entering_menu_resets_display_mode() {
 void test_entering_menu_resets_adjust_mode() {
     AppState state = createDefaultState();
     state.currentState = State::NORMAL_PPS;
-    state.supply_adjust_mode = VOTLAGE_ADJUST;
+    state.supply_adjust_mode = VOLTAGE_ADJUST;
 
     AppState newState = reduce(state, Action::selectVIButtonLongPressed());
 
@@ -965,7 +965,7 @@ void test_entering_menu_clears_sensor_readings() {
 void test_encoder_rotation_disabled_in_pdo_mode() {
     AppState state = createDefaultState();
     state.currentState = State::NORMAL_PDO;
-    state.supply_adjust_mode = VOTLAGE_ADJUST;
+    state.supply_adjust_mode = VOLTAGE_ADJUST;
     state.targetVoltage = 5000;
     state.output_display_mode = OUTPUT_NORMAL;
 
@@ -992,7 +992,7 @@ void test_encoder_switches_display_in_pdo_mode_when_adjust_none() {
 void test_encoder_button_disabled_in_pdo_mode() {
     AppState state = createDefaultState();
     state.currentState = State::NORMAL_PDO;
-    state.supply_adjust_mode = VOTLAGE_ADJUST;
+    state.supply_adjust_mode = VOLTAGE_ADJUST;
     state.voltageIncrementIndex = 2;
 
     // Try to press encoder button
@@ -1015,6 +1015,9 @@ void test_selectvi_button_disabled_in_pdo_mode() {
 }
 
 // ===== Test Runner =====
+
+void setUp(void) {}
+void tearDown(void) {}
 
 #ifdef UNIT_TEST
 int main(int argc, char **argv) {

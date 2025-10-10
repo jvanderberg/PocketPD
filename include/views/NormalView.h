@@ -99,7 +99,7 @@ public:
         if (state.cursorBlink &&
             state.supply_adjust_mode != ADJUST_NONE &&
             (state.currentState == State::NORMAL_PPS || state.currentState == State::NORMAL_QC)) {
-            if (state.supply_adjust_mode == VOTLAGE_ADJUST) {
+            if (state.supply_adjust_mode == VOLTAGE_ADJUST) {
                 display.drawLine(voltage_cursor_position[state.voltageIncrementIndex], 28,
                                 voltage_cursor_position[state.voltageIncrementIndex] + 5, 28);
             } else if (state.supply_adjust_mode == CURRENT_ADJUST) {

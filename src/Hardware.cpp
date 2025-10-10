@@ -1,4 +1,5 @@
 #include "Hardware.h"
+#include "Logger.h"
 
 // Static members
 RotaryEncoder Hardware::encoder(pin_encoder_A, pin_encoder_B, RotaryEncoder::LatchMode::FOUR3);
@@ -59,11 +60,8 @@ void Hardware::init() {
     ina226.configure(0.00528, 0.25, 10.4, 9972);
     #endif
 
-    // USB-PD
-    usbpd.begin();
-
     // EEPROM
     eepromHandler.begin();
 
-    Serial.println("Hardware initialized");
+    Logger::println("Hardware initialized");
 }

@@ -6,6 +6,7 @@
 #include "ViewManager.h"
 #include "Hardware.h"
 #include "Logger.h"
+#include "MenuLoader.h"
 #include <U8g2lib.h>
 
 // Global state
@@ -16,9 +17,6 @@ AppState previousState;
 ViewManager<U8G2> viewManager;
 static bool renderRequested = false;
 
-// Forward declarations
-void loadMenuItems();
-
 // Dispatch function
 void dispatch(const Action& action) {
     previousState = currentState;
@@ -28,133 +26,9 @@ void dispatch(const Action& action) {
     if (currentState.dirty(previousState)) {
         SideEffects::apply(previousState, currentState);
 
-        // Handle state-specific initialization after side effects
-        if (previousState.currentState != currentState.currentState) {
-            // State transition occurred
-            if (currentState.currentState == State::OBTAIN && !currentState.obtainInitialized) {
-                // Wait for OBTAIN to initialize, then load menu items
-                // This will be called after usbpd.begin() completes
-            } else if (currentState.currentState == State::CAPDISPLAY && !currentState.displayCapInitialized) {
-                loadMenuItems();
-            }
-        }
-
         // Request render on next 33ms tick to avoid blocking button polling
         renderRequested = true;
     }
-}
-
-// Helper to load menu items from hardware
-void loadMenuItems() {
-#ifdef TEST_MODE
-    // Test mode: Create fake menu items for testing without USB-PD
-    // Create 8 items total (7 PDOs + Help) to test menu scrolling
-    MenuItem items[8] = {}; // Zero-initialize
-
-    // PDO: 5V @ 3A
-    items[0].isPPS = false;
-    items[0].isHelp = false;
-    items[0].voltage_mv = 5000;
-    items[0].maxVoltage_mv = 0;
-    items[0].maxCurrent_ma = 3000;
-    items[0].pdoIndex = 0;
-
-    // PDO: 9V @ 3A
-    items[1].isPPS = false;
-    items[1].isHelp = false;
-    items[1].voltage_mv = 9000;
-    items[1].maxVoltage_mv = 0;
-    items[1].maxCurrent_ma = 3000;
-    items[1].pdoIndex = 1;
-
-    // PDO: 12V @ 3A
-    items[2].isPPS = false;
-    items[2].isHelp = false;
-    items[2].voltage_mv = 12000;
-    items[2].maxVoltage_mv = 0;
-    items[2].maxCurrent_ma = 3000;
-    items[2].pdoIndex = 2;
-
-    // PDO: 15V @ 3A
-    items[3].isPPS = false;
-    items[3].isHelp = false;
-    items[3].voltage_mv = 15000;
-    items[3].maxVoltage_mv = 0;
-    items[3].maxCurrent_ma = 3000;
-    items[3].pdoIndex = 3;
-
-    // PDO: 20V @ 3A
-    items[4].isPPS = false;
-    items[4].isHelp = false;
-    items[4].voltage_mv = 20000;
-    items[4].maxVoltage_mv = 0;
-    items[4].maxCurrent_ma = 3000;
-    items[4].pdoIndex = 4;
-
-    // PPS: 3.3V-11V @ 5A
-    items[5].isPPS = true;
-    items[5].isHelp = false;
-    items[5].voltage_mv = 3300;
-    items[5].maxVoltage_mv = 11000;
-    items[5].maxCurrent_ma = 5000;
-    items[5].pdoIndex = 5;
-
-    // PPS: 3.3V-21V @ 5A
-    items[6].isPPS = true;
-    items[6].isHelp = false;
-    items[6].voltage_mv = 3300;
-    items[6].maxVoltage_mv = 21000;
-    items[6].maxCurrent_ma = 5000;
-    items[6].pdoIndex = 6;
-
-    // Help menu item (last)
-    items[7].isPPS = false;
-    items[7].isHelp = true;
-    items[7].voltage_mv = 0;
-    items[7].maxVoltage_mv = 0;
-    items[7].maxCurrent_ma = 0;
-    items[7].pdoIndex = 0;
-
-    dispatch(Action::menuItemsLoaded(items, 8, false));
-#else
-    Hardware& hw = Hardware::get();
-
-    MenuItem items[8] = {}; // Zero-initialize
-    int itemCount = 0;
-
-    for (byte i = 0; i < hw.usbpd.getNumPDO() && itemCount < 7; i++) {
-        items[itemCount].pdoIndex = i;
-        items[itemCount].isHelp = false;
-
-        if (i == hw.usbpd.getPPSIndex() && hw.usbpd.existPPS) {
-            items[itemCount].isPPS = true;
-            items[itemCount].voltage_mv = hw.usbpd.getPPSMinVoltage(i);
-            items[itemCount].maxVoltage_mv = hw.usbpd.getPPSMaxVoltage(i);
-            items[itemCount].maxCurrent_ma = hw.usbpd.getPPSMaxCurrent(i);
-        } else {
-            items[itemCount].isPPS = false;
-            items[itemCount].voltage_mv = hw.usbpd.getPDOVoltage(i);
-            items[itemCount].maxVoltage_mv = 0;
-            items[itemCount].maxCurrent_ma = hw.usbpd.getPDOMaxcurrent(i);
-        }
-        itemCount++;
-    }
-
-    // Add Help menu item (last)
-    items[itemCount].isPPS = false;
-    items[itemCount].isHelp = true;
-    items[itemCount].voltage_mv = 0;
-    items[itemCount].maxVoltage_mv = 0;
-    items[itemCount].maxCurrent_ma = 0;
-    items[itemCount].pdoIndex = 0;
-    itemCount++;
-
-    // TODO: Implement QC3.0 detection (currently not implemented in original code either)
-    // QC3.0 would be detected via D+/D- voltage levels on the USB lines
-    bool qc3Available = false;
-
-    dispatch(Action::menuItemsLoaded(items, itemCount, qc3Available));
-#endif
 }
 
 void setup() {
@@ -203,6 +77,21 @@ void setup() {
         Logger::println("Using default settings");
     }
 
+#ifdef TEST_MODE
+    // Populate chart with ~3/4 random data to test boundary conditions
+    const int numSamples = (AppState::CHART_SAMPLES * 3) / 4;  // 81 samples for 108 capacity
+    Logger::printf("TEST MODE: Populating chart with %d random samples\n", numSamples);
+
+    for (int i = 0; i < numSamples; i++) {
+        // Random voltage between 5V and 20V
+        currentState.chartVoltage[i] = 5000.0f + (random(15000) / 1000.0f) * 1000.0f;
+        // Random current between 0.5A and 4A
+        currentState.chartCurrent[i] = 500.0f + (random(3500) / 1000.0f) * 1000.0f;
+    }
+    currentState.chartWriteIndex = numSamples % AppState::CHART_SAMPLES;
+    currentState.chartSampleCount = numSamples;
+#endif
+
     // Initial render
     viewManager.render(currentState, hw.u8g2);
 }
@@ -223,7 +112,8 @@ void loop() {
     if (currentState.currentState == State::OBTAIN &&
         !currentState.obtainInitialized &&
         (now - currentState.startTime) >= 1000) {
-        loadMenuItems();
+        MenuLoadResult menuResult = loadMenuItems();
+        dispatch(Action::menuItemsLoaded(menuResult.items, menuResult.itemCount, menuResult.qc3Available));
     }
 
     // Poll encoder

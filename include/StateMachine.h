@@ -45,7 +45,7 @@ enum Supply_Capability
 };
 enum Supply_Adjust_Mode
 {
-    VOTLAGE_ADJUST,
+    VOLTAGE_ADJUST,
     CURRENT_ADJUST
 };
 enum Output_Display_Mode

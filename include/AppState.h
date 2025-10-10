@@ -28,7 +28,7 @@ enum Supply_Mode
 enum Supply_Adjust_Mode
 {
     ADJUST_NONE,        // Not adjusting - encoder changes display mode
-    VOTLAGE_ADJUST,     // Adjusting voltage
+    VOLTAGE_ADJUST,     // Adjusting voltage
     CURRENT_ADJUST      // Adjusting current
 };
 
@@ -110,7 +110,7 @@ struct AppState {
     unsigned long totalOutputTimeSeconds = 0;  // Total time for display (historical + current session)
 
     // ===== Chart Data (circular buffer) =====
-    static constexpr int CHART_SAMPLES = 128;  // Number of samples to store
+    static constexpr int CHART_SAMPLES = 108;  // Number of samples to store
     float chartVoltage[CHART_SAMPLES] = {0};   // Voltage samples (mV)
     float chartCurrent[CHART_SAMPLES] = {0};   // Current samples (mA)
     int chartWriteIndex = 0;                   // Next position to write

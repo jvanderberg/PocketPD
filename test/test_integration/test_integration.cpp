@@ -28,7 +28,7 @@ public:
         state.targetCurrent = 1000;
         state.outputEnabled = false;
         state.supply_mode = MODE_CV;
-        state.supply_adjust_mode = VOTLAGE_ADJUST;
+        state.supply_adjust_mode = VOLTAGE_ADJUST;
         state.output_display_mode = OUTPUT_NORMAL;
         state.version = 0;
         state.numMenuItems = 0;
@@ -338,6 +338,9 @@ void test_time_display_increments() {
 }
 
 // ===== Test Runner =====
+
+void setUp(void) {}
+void tearDown(void) {}
 
 #ifdef UNIT_TEST
 int main(int argc, char **argv) {

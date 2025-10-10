@@ -11,7 +11,7 @@ static AppState createDefaultState() {
     state.targetCurrent = 1000;
     state.outputEnabled = false;
     state.supply_mode = MODE_CV;
-    state.supply_adjust_mode = VOTLAGE_ADJUST;
+    state.supply_adjust_mode = VOLTAGE_ADJUST;
     state.output_display_mode = OUTPUT_NORMAL;
     state.vbus_voltage_mv = 5000;
     state.ina_current_ma = 1000;
@@ -431,6 +431,9 @@ void test_boot_renderer_shows_version() {
 }
 
 // ===== Test Runner =====
+
+void setUp(void) {}
+void tearDown(void) {}
 
 #ifdef UNIT_TEST
 int main(int argc, char **argv) {

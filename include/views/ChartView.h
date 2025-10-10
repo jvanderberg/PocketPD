@@ -72,17 +72,27 @@ public:
         // Add 10% padding to ranges for better visualization
         float vRange = maxV - minV;
         float aRange = maxA - minA;
-        if (vRange < 100) vRange = 100;  // Minimum 100mV range
-        if (aRange < 100) aRange = 100;  // Minimum 100mA range
+        if (vRange < 1000) vRange = 1000;  // Minimum 1000mV range
+        if (aRange < 1000) aRange = 1000;  // Minimum 1000mA range
         minV -= vRange * 0.1f;
         maxV += vRange * 0.1f;
         minA -= aRange * 0.1f;
         maxA += aRange * 0.1f;
 
         // Draw voltage chart (left to right: oldest on left, newest on right)
-        int startIdx = (state.chartSampleCount < chartWidth) ? 0 : state.chartWriteIndex;
-        int numSamples = (state.chartSampleCount < chartWidth) ? state.chartSampleCount : chartWidth;
+        int startIdx;
+        int numSamples;
 
+        if (state.chartSampleCount < AppState::CHART_SAMPLES) {
+            // Not enough data to fill chart width - show all we have from beginning
+            startIdx = 0;
+            numSamples = state.chartSampleCount;
+        } else {
+            // Buffer is full - oldest sample is at chartWriteIndex
+            startIdx = state.chartWriteIndex;
+            numSamples = AppState::CHART_SAMPLES;
+        }
+ 
         for (int i = 0; i < numSamples - 1; i++) {
             int idx1 = (startIdx + i) % AppState::CHART_SAMPLES;
             int idx2 = (startIdx + i + 1) % AppState::CHART_SAMPLES;
@@ -92,10 +102,13 @@ public:
 
             int y1 = vChartY + chartHeight - (int)((v1 - minV) / (maxV - minV) * chartHeight);
             int y2 = vChartY + chartHeight - (int)((v2 - minV) / (maxV - minV) * chartHeight);
-
+          
             // Draw from left to right: oldest (i=0) on left, newest on right
+        
             display.drawLine(i, y1, i + 1, y2);
+        
         }
+    
 
         // Draw current chart (left to right: oldest on left, newest on right)
         for (int i = 0; i < numSamples - 1; i++) {
@@ -108,8 +121,8 @@ public:
             int y1 = aChartY + chartHeight - (int)((a1 - minA) / (maxA - minA) * chartHeight);
             int y2 = aChartY + chartHeight - (int)((a2 - minA) / (maxA - minA) * chartHeight);
 
-            // Draw from left to right: oldest (i=0) on left, newest on right
-            display.drawLine(i, y1, i + 1, y2);
+            display.drawLine(i, y1,i + 1, y2);
+        
         }
 
         display.sendBuffer();

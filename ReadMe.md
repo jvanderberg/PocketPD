@@ -46,16 +46,25 @@ When the device is at boot screen:
 + Rotate ENCODER, to skip to MENU state (select power profile)
 
 ### 3. In NORMAL state:
-+ Turning the encoder to increase/decrease voltage/current
++ Turning the encoder to increase/decrease voltage/current (when adjusting)
++ Turning the encoder to cycle display modes (when not adjusting): Normal → Energy → Chart
 + Short press encoder to change increment from fine to coarse
-+ Short press Volt/Amp button to switch between adjusting Voltage or Current
-+ Short press On/Off button to enable output
-+ Long press Volt/Amp button to enter MENU
++ Short press V/I button to switch between adjusting Voltage or Current
++ Short press Output button to enable/disable output
++ Long press V/I button to enter MENU
+
+**Display Modes:**
++ **Normal**: Shows voltage, current, power, and CV/CC mode
++ **Energy**: Shows Wh, Ah, runtime, and compact V/I readout
++ **Chart**: Shows voltage/current graph over time
 
 ### 4. In MENU state:
-+ Turning the encoder to select profile
-+ Long press encoder to activate profile
-+ Long press Volt/Amp button to return to normal operation and cancel profile change
++ Turning the encoder to scroll through profiles and Help
++ Short press encoder to activate selected profile
++ Short press Output button to activate selected profile
++ Long press V/I button to return to normal operation and cancel profile change
+
+**Note**: Menu scrolls automatically when there are more than 7 items. Help is always the last menu item.
 
 <p align="center" width="100%">
     <img width="40%" src="media/ppsmenu.jpg">
@@ -86,9 +95,29 @@ Else you will encounter:
 VCSBaseException: VCS: Could not process command ['git', 'clone', '--recursive', 'https://github.com/earlephilhower/arduino-pico.git', 'C:\\Users\\keylo\\.platformio\\.cache\\tmp\\pkg-installing-iypaogfn']
 ```
 
-+ Go to PlatformIO extension -> Pico -> General -> Build
+### Build Commands
 
-+ Output of the build process will be in .pio/build/pico/
+**For HW1.1 (current hardware):**
+```bash
+# Normal mode (production)
+pio run -e HW1_1
+
+# Test mode (development without USB-PD)
+pio run -e HW1_1_test
+```
+
+**For HW1.0 (legacy hardware):**
+```bash
+# Normal mode
+pio run -e HW1_0
+
+# Test mode
+pio run -e HW1_0_test
+```
+
+See [Test Mode documentation](docs/TEST_MODE.md) for details on testing without USB-PD hardware.
+
+Output firmware will be in `.pio/build/HW1_1/firmware.uf2` (or `HW1_0` for legacy hardware).
 
 
 ## How to flash new firmware
@@ -123,3 +152,12 @@ Step 3: Drag and drop the `.uf2` file into the drive
 If you build the firmware directly from VSCode, the `.uf2` file will be in `.pio/build/pico/`
 
 Detail guide [How to upload new firmware to PocketPD](https://github.com/CentyLab/PocketPD/wiki/How-to-upload-new-firmware-to-PocketPD)
+
+
+## Developer Documentation
+* [Redux Architecture](docs/REDUX_ARCHITECTURE.md) - How the reactive state machine works
+* [EEPROM Persistence](docs/EEPROM_LOADING.md) - Settings save/load implementation
+* [Test Mode](docs/TEST_MODE.md) - Development without USB-PD hardware
+* [Testing](docs/testing.md) - Unit tests, test mode, and integration testing
+* [Memory Analysis](docs/MEMORY_ANALYSIS.md) - Memory usage and optimization
+

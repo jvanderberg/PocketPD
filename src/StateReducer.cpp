@@ -174,7 +174,7 @@ AppState reduce(const AppState& state, const Action& action) {
             }
 
             // Adjust voltage or current with bounds checking
-            if (state.supply_adjust_mode == VOTLAGE_ADJUST) {
+            if (state.supply_adjust_mode == VOLTAGE_ADJUST) {
                 int increment = VOLTAGE_INCREMENTS[state.voltageIncrementIndex];
                 next.targetVoltage = state.targetVoltage + (delta * increment);
 
@@ -226,7 +226,7 @@ AppState reduce(const AppState& state, const Action& action) {
 
                 next.currentState = isPPS ? State::NORMAL_PPS : State::NORMAL_PDO;
                 next.startTime = action.timestamp;
-                next.supply_adjust_mode = VOTLAGE_ADJUST;
+                next.supply_adjust_mode = VOLTAGE_ADJUST;
                 break;
             }
 
@@ -251,7 +251,7 @@ AppState reduce(const AppState& state, const Action& action) {
             }
 
             // Cycle increment index (only when actively adjusting voltage or current)
-            if (state.supply_adjust_mode == VOTLAGE_ADJUST) {
+            if (state.supply_adjust_mode == VOLTAGE_ADJUST) {
                 next.voltageIncrementIndex = (state.voltageIncrementIndex + 1) % 3;
             } else if (state.supply_adjust_mode == CURRENT_ADJUST) {
                 next.currentIncrementIndex = (state.currentIncrementIndex + 1) % 3;
@@ -275,7 +275,7 @@ AppState reduce(const AppState& state, const Action& action) {
 
                 next.currentState = isPPS ? State::NORMAL_PPS : State::NORMAL_PDO;
                 next.startTime = action.timestamp;
-                next.supply_adjust_mode = VOTLAGE_ADJUST;
+                next.supply_adjust_mode = VOLTAGE_ADJUST;
                 break;
             }
 
@@ -331,10 +331,10 @@ AppState reduce(const AppState& state, const Action& action) {
             }
 
   
-            // Cycle through: ADJUST_NONE -> VOTLAGE_ADJUST -> CURRENT_ADJUST -> ADJUST_NONE
+            // Cycle through: ADJUST_NONE -> VOLTAGE_ADJUST -> CURRENT_ADJUST -> ADJUST_NONE
             if (state.supply_adjust_mode == ADJUST_NONE) {
-                next.supply_adjust_mode = VOTLAGE_ADJUST;
-            } else if (state.supply_adjust_mode == VOTLAGE_ADJUST) {
+                next.supply_adjust_mode = VOLTAGE_ADJUST;
+            } else if (state.supply_adjust_mode == VOLTAGE_ADJUST) {
                 next.supply_adjust_mode = CURRENT_ADJUST;
             } else {
                 next.supply_adjust_mode = ADJUST_NONE;
@@ -489,7 +489,7 @@ AppState reduce(const AppState& state, const Action& action) {
                 // Transition to initial mode based on saved menu position
                 if (state.numMenuItems > 0 && state.menuPosition < state.numMenuItems) {
                     selectMenuItem(next, state, action.timestamp);
-                    next.supply_adjust_mode = VOTLAGE_ADJUST;
+                    next.supply_adjust_mode = VOLTAGE_ADJUST;
                 } else {
                     // No menu items - stay in current state
                     return state;

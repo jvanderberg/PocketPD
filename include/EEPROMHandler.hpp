@@ -3,6 +3,7 @@
 
 #include <Arduino.h>
 #include <EEPROM.h>
+#include "Logger.h"
 
 #define EEPROM_SIZE          4096              // Size of EEPROM in bytes
 #define EEPROM_SAVE_INTERVAL 2000              // Time interval to save settings to EEPROM in milliseconds
@@ -26,7 +27,7 @@ class EEPROMHandler {
     void begin() {
         if(!initialized) {
             EEPROM.begin(EEPROM_SIZE);
-            Serial.printf("EEPROM initialized %4d bytes | Settings size: %4d\n\r", EEPROM_SIZE, sizeof(Settings));
+            Logger::printf("EEPROM initialized %4d bytes | Settings size: %4d\n", EEPROM_SIZE, sizeof(Settings));
             initialized = true;
         }
     }
@@ -43,24 +44,24 @@ class EEPROMHandler {
         begin();
 
         if(firstReadOk) {
-            Serial.println("Using cached settings.");
+            Logger::println("Using cached settings.");
             outSettings = settings;
             return true;
         }
-        
+
         EEPROM.get(0, settings);
         uint32_t crc = calculateCRC(settings);
-        
-        Serial.printf("Crc calculated: %08X, stored crc: %08X\n\r", crc, settings.crc);
-        Serial.printf("Target Voltage: %d mV, Target Current: %d mA, Menu Position: %d\n\r", 
+
+        Logger::printf("Crc calculated: %08X, stored crc: %08X\n", crc, settings.crc);
+        Logger::printf("Target Voltage: %d mV, Target Current: %d mA, Menu Position: %d\n",
                        settings.targetVoltage, settings.targetCurrent, settings.menuPosition);
 
         if(settings.crc != 0 && settings.crc == crc) {
             outSettings = settings;
-            Serial.println("Settings loaded successfully.");
+            Logger::println("Settings loaded successfully.");
             firstReadOk = true;
         } else {
-            Serial.println("Invalid settings in EEPROM.");
+            Logger::println("Invalid settings in EEPROM.");
             firstReadOk = false;
         }
         return firstReadOk;
@@ -68,7 +69,7 @@ class EEPROMHandler {
 
     bool saveSettings(Settings &newSettings) {
         if(!initialized) {
-            Serial.println("EEPROM not initialized, cannot save settings.");
+            Logger::println("EEPROM not initialized, cannot save settings.");
             return false;
         }
 
@@ -80,13 +81,13 @@ class EEPROMHandler {
         }
 
         settings = newSettings;
-        
+
         EEPROM.put(0, settings);
         if(EEPROM.commit()) {
-            Serial.println("Settings saved successfully.");
+            Logger::println("Settings saved successfully.");
             return true;
         } else {
-            Serial.println("Failed to save settings.");
+            Logger::println("Failed to save settings.");
             return false;
         }
     }

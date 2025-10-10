@@ -9,6 +9,7 @@
 
 
 #include "INA226.h"
+#include "Logger.h"
 
 //  REGISTERS
 #define INA226_CONFIGURATION              0x00
@@ -225,12 +226,12 @@ int INA226::setMaxCurrentShunt(float maxCurrent, float shunt, bool normalize)
   _current_LSB = maxCurrent * 3.0517578125e-5;      //  maxCurrent / 32768;
 
 #ifdef printdebug
-  Serial.println();
-  Serial.print("normalize:\t");
-  Serial.println(normalize ? " true" : " false");
-  Serial.print("initial current_LSB:\t");
-  Serial.print(_current_LSB * 1e+6, 1);
-  Serial.println(" uA / bit");
+  Logger::println();
+  Logger::print("normalize:\t");
+  Logger::println(normalize ? " true" : " false");
+  Logger::print("initial current_LSB:\t");
+  Logger::print(_current_LSB * 1e+6);
+  Logger::println(" uA / bit");
 #endif
 
   //  normalize the LSB to a round number
@@ -259,9 +260,9 @@ int INA226::setMaxCurrentShunt(float maxCurrent, float shunt, bool normalize)
     }
 
 #ifdef printdebug
-    Serial.print("Pre-scale current_LSB:\t");
-    Serial.print(_current_LSB * 1e+6, 1);
-    Serial.println(" uA / bit");
+    Logger::print("Pre-scale current_LSB:\t");
+    Logger::print(_current_LSB * 1e+6);
+    Logger::println(" uA / bit");
 #endif
 
     //  normalize _current_LSB to a value of 1, 2 or 5 * 1e-6 to 1e-3
@@ -295,9 +296,9 @@ int INA226::setMaxCurrentShunt(float maxCurrent, float shunt, bool normalize)
     }
 
 #ifdef printdebug
-    Serial.print("After scale current_LSB:\t");
-    Serial.print(_current_LSB * 1e+6, 1);
-    Serial.println(" uA / bit");
+    Logger::print("After scale current_LSB:\t");
+    Logger::print(_current_LSB * 1e+6);
+    Logger::println(" uA / bit");
 #endif
     // done
   }
@@ -315,21 +316,21 @@ int INA226::setMaxCurrentShunt(float maxCurrent, float shunt, bool normalize)
   _shunt = shunt;
 
 #ifdef printdebug
-  Serial.println("\n***** INA 226 SET VALUES *****");
-  Serial.print("Shunt:\t");
-  Serial.print(_shunt, 4);
-  Serial.println(" Ohm");
-  Serial.print("Current_LSB:\t");
-  Serial.print(_current_LSB * 1e+6, 1);
-  Serial.println(" uA / bit");
-  Serial.print("Calibration:\t");
-  Serial.println(calib);
-  Serial.print("Max Measurable Current:\t");
-  Serial.print(_maxCurrent, 3);
-  Serial.println(" A");
-  Serial.print("maxShuntVoltage:\t");
-  Serial.print(shuntVoltage, 4);
-  Serial.println(" Volt");
+  Logger::println("\n***** INA 226 SET VALUES *****");
+  Logger::print("Shunt:\t");
+  Logger::print(_shunt);
+  Logger::println(" Ohm");
+  Logger::print("Current_LSB:\t");
+  Logger::print(_current_LSB * 1e+6);
+  Logger::println(" uA / bit");
+  Logger::print("Calibration:\t");
+  Logger::println(calib);
+  Logger::print("Max Measurable Current:\t");
+  Logger::print(_maxCurrent);
+  Logger::println(" A");
+  Logger::print("maxShuntVoltage:\t");
+  Logger::print(shuntVoltage);
+  Logger::println(" Volt");
 #endif
 
   return INA226_ERR_NONE;
@@ -354,21 +355,21 @@ int INA226::configure(float shunt, float current_LSB_mA, float current_zero_offs
 // #define printdebug
 
 #ifdef printdebug
-  Serial.println("\n***** INA 226 USER SET VALUES *****");
-  Serial.print("Shunt:\t");
-  Serial.print(_shunt, 4);
-  Serial.println(" Ohm");
-  Serial.print("current_LSB:\t");
-  Serial.print(_current_LSB * 1e+6, 1);
-  Serial.println(" uA / bit");
-  Serial.print("Calibration:\t");
-  Serial.println(calib);
-  Serial.print("Max Measurable Current:\t");
-  Serial.print(_maxCurrent, 3);
-  Serial.println(" A");
-  Serial.print("maxShuntVoltage:\t");
-  Serial.print(_maxCurrent * _shunt, 4);
-  Serial.println(" Volt");
+  Logger::println("\n***** INA 226 USER SET VALUES *****");
+  Logger::print("Shunt:\t");
+  Logger::print(_shunt);
+  Logger::println(" Ohm");
+  Logger::print("current_LSB:\t");
+  Logger::print(_current_LSB * 1e+6);
+  Logger::println(" uA / bit");
+  Logger::print("Calibration:\t");
+  Logger::println(calib);
+  Logger::print("Max Measurable Current:\t");
+  Logger::print(_maxCurrent);
+  Logger::println(" A");
+  Logger::print("maxShuntVoltage:\t");
+  Logger::print(_maxCurrent * _shunt);
+  Logger::println(" Volt");
 #endif
 
   return INA226_ERR_NONE;

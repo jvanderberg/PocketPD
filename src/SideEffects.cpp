@@ -62,9 +62,18 @@ void SideEffects::handleOutputChange(const AppState& prevState, const AppState& 
  * @brief Handle voltage/current changes (USB-PD I2C commands)
  */
 void SideEffects::handlePowerSupplyChange(const AppState& prevState, const AppState& newState) {
-    if (prevState.targetVoltage == newState.targetVoltage &&
-        prevState.targetCurrent == newState.targetCurrent) {
-        return;  // No change
+    // Check if we need to send USB-PD commands
+    bool voltageOrCurrentChanged = (prevState.targetVoltage != newState.targetVoltage ||
+                                    prevState.targetCurrent != newState.targetCurrent);
+
+    // Also send when transitioning into NORMAL states (to apply EEPROM loaded values)
+    bool transitionedToNormal = (prevState.currentState != newState.currentState &&
+                                 (newState.currentState == State::NORMAL_PPS ||
+                                  newState.currentState == State::NORMAL_PDO ||
+                                  newState.currentState == State::NORMAL_QC));
+
+    if (!voltageOrCurrentChanged && !transitionedToNormal) {
+        return;  // No change needed
     }
 
 #ifndef TEST_MODE

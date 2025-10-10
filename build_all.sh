@@ -18,8 +18,8 @@ echo "=== Building HW1_1_test ==="
 pio run -e HW1_1_test
 
 echo ""
-echo "=== Building test_native ==="
-pio run -e test_native
+echo "=== Running test_native tests ==="
+pio test -e test_native
 
 echo ""
-echo "✅ All builds completed successfully!"
+echo "✅ All builds and tests completed successfully!"

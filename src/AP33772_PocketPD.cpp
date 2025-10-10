@@ -5,6 +5,7 @@
  */
 
 #include "AP33772_PocketPD.h"
+#include "Logger.h"
 
 /**
  * @brief Class constuctor
@@ -20,8 +21,16 @@ AP33772::AP33772(TwoWire &wire)
  */
 void AP33772::begin()
 {
+    Logger::println("AP33772::begin() called");
+
     i2c_read(AP33772_ADDRESS, CMD_STATUS, 1); // CMD: Read Status
     ap33772_status.readStatus = readBuf[0];
+
+    Logger::printf("  Status register: 0x%02X\n", ap33772_status.readStatus);
+    Logger::printf("  isReady: %d, isSuccess: %d, isNewpdo: %d\n",
+                   ap33772_status.isReady,
+                   ap33772_status.isSuccess,
+                   ap33772_status.isNewpdo);
 
     if (ap33772_status.isOvp)
         event_flag.ovp = 1;
@@ -47,6 +56,10 @@ void AP33772::begin()
     }
     delay(10);
 
+    Logger::printf("  Negotiation flags - newNegoSuccess: %d, negoSuccess: %d\n",
+                   event_flag.newNegoSuccess,
+                   event_flag.negoSuccess);
+
     // If negotiation is good, let's load in some PDOs from charger
     if (event_flag.newNegoSuccess | event_flag.negoSuccess)
     {
@@ -54,6 +67,8 @@ void AP33772::begin()
 
         i2c_read(AP33772_ADDRESS, CMD_PDONUM, 1); // CMD: Read PDO Number
         numPDO = readBuf[0];
+
+        Logger::printf("  PDO count: %d\n", numPDO);
 
         i2c_read(AP33772_ADDRESS, CMD_SRCPDO, SRCPDO_LENGTH); // CMD: Read PDOs
         // copy PDOs to pdoData[]
@@ -68,8 +83,13 @@ void AP33772::begin()
             {
                 PPSindex = i; // Store index
                 existPPS = 1; // Turn on flag
+                Logger::printf("  PPS found at index %d\n", i);
             }
         }
+        Logger::println("  PDOs loaded successfully");
+    } else {
+        Logger::println("  WARNING: Negotiation not successful - PDOs not loaded!");
+        Logger::printf("  Current numPDO: %d\n", numPDO);
     }
 }
 
@@ -398,36 +418,27 @@ void AP33772::reset()
  */
 void AP33772::printPDO()
 {
-    Serial.print("Source PDO Number = ");
-    Serial.print(numPDO);
-    Serial.println();
+    Logger::printf("Source PDO Number = %d\n", numPDO);
 
     for (byte i = 0; i < numPDO; i++)
     {
         if ((pdoData[i].byte3 & 0xF0) == 0xC0) // PPS PDO
         {
-            Serial.print("PDO[");
-            Serial.print(i + 1); // PDO position start from 1
-            Serial.print("] - PPS : ");
-            Serial.print((float)(pdoData[i].pps.minVoltage) * 100 / 1000);
-            Serial.print("V~");
-            Serial.print((float)(pdoData[i].pps.maxVoltage) * 100 / 1000);
-            Serial.print("V @ ");
-            Serial.print((float)(pdoData[i].pps.maxCurrent) * 50 / 1000);
-            Serial.println("A");
+            Logger::printf("PDO[%d] - PPS : %.1fV~%.1fV @ %.2fA\n",
+                          i + 1,
+                          (float)(pdoData[i].pps.minVoltage) * 100 / 1000,
+                          (float)(pdoData[i].pps.maxVoltage) * 100 / 1000,
+                          (float)(pdoData[i].pps.maxCurrent) * 50 / 1000);
         }
         else if ((pdoData[i].byte3 & 0xC0) == 0x00) // Fixed PDO
         {
-            Serial.print("PDO[");
-            Serial.print(i + 1);
-            Serial.print("] - Fixed : ");
-            Serial.print((float)(pdoData[i].fixed.voltage) * 50 / 1000);
-            Serial.print("V @ ");
-            Serial.print((float)(pdoData[i].fixed.maxCurrent) * 10 / 1000);
-            Serial.println("A");
+            Logger::printf("PDO[%d] - Fixed : %.1fV @ %.2fA\n",
+                          i + 1,
+                          (float)(pdoData[i].fixed.voltage) * 50 / 1000,
+                          (float)(pdoData[i].fixed.maxCurrent) * 10 / 1000);
         }
     }
-    Serial.println("===============================================");
+    Logger::println("===============================================");
 }
 
 /**
